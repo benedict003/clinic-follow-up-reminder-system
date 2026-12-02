@@ -32,6 +32,7 @@ class _PortalScreenState extends State<PortalScreen> {
   int? _busyAppointment;
   bool _sending = false;
   final TextEditingController _composer = TextEditingController();
+  final ScrollController _scroll = ScrollController();
 
   @override
   void initState() {
@@ -42,6 +43,7 @@ class _PortalScreenState extends State<PortalScreen> {
   @override
   void dispose() {
     _composer.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -112,6 +114,14 @@ class _PortalScreenState extends State<PortalScreen> {
     }
   }
 
+  /// After sending, bring the newest line into view: it is appended at the end.
+  void _scrollToLatest() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      _scroll.jumpTo(_scroll.position.maxScrollExtent);
+    });
+  }
+
   Future<void> _send() async {
     final String text = _composer.text.trim();
     if (text.isEmpty || _sending) return;
@@ -129,9 +139,10 @@ class _PortalScreenState extends State<PortalScreen> {
           nextAppointment: _data!.nextAppointment,
           preferredChannel: _data!.preferredChannel,
           optOut: _data!.optOut,
-          timeline: <PortalTimelineEntry>[saved, ..._data!.timeline],
+          timeline: <PortalTimelineEntry>[..._data!.timeline, saved],
         );
       });
+      _scrollToLatest();
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
         content: Text('Sent. A staff member will reply during clinic hours.'),
       ));
@@ -154,7 +165,9 @@ class _PortalScreenState extends State<PortalScreen> {
               ? const LoadingView()
               : RefreshIndicator(
                   onRefresh: _load,
-                  child: CustomScrollView(slivers: <Widget>[
+                  child: CustomScrollView(
+                  controller: _scroll,
+                  slivers: <Widget>[
                     SliverToBoxAdapter(child: _Header(summary: s!, onSignOut: widget.onSignOut)),
                     SliverToBoxAdapter(child: _nextCard(t, s)),
                     SliverToBoxAdapter(

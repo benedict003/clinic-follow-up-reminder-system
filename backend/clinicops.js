@@ -663,7 +663,9 @@ export async function patientPortal(patientId) {
        FROM appointments WHERE patient_id = ? ORDER BY starts_at DESC LIMIT 40`, [patientId]);
   const [outbound] = await pool.execute(
     `SELECT id, rendered_body AS body, status, sent_at, delivered_at, template_key, channel, created_at
-       FROM outbound_messages WHERE patient_id = ? ORDER BY created_at DESC LIMIT 40`, [patientId]);
+       FROM outbound_messages
+      WHERE patient_id = ? AND status IN ('sent','delivered')
+      ORDER BY created_at DESC LIMIT 40`, [patientId]);
   const [inbound] = await pool.execute(
     `SELECT id, body, action, channel, created_at, handled_at
        FROM inbound_messages WHERE patient_id = ? ORDER BY created_at DESC LIMIT 40`, [patientId]);
@@ -680,7 +682,11 @@ export async function patientPortal(patientId) {
       id: `in-${m.id}`, direction: 'me', body: m.body, at: m.created_at,
       status: m.handled_at ? 'answered' : 'waiting', channel: m.channel, action: m.action,
     })),
-  ].sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  // Chronological, oldest first: a conversation reads downward, and the newest
+  // line belongs at the bottom, next to the box the patient writes in. The LIMIT
+  // above still keeps the most recent forty of each side, so this sorts a window,
+  // not the whole history.
+  ].sort((a, b) => String(a.at).localeCompare(String(b.at)));
 
   const next = appointments
     .filter((a) => ['booked', 'confirmed'].includes(a.status) && new Date(a.starts_at) >= new Date())
