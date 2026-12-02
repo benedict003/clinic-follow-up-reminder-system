@@ -119,5 +119,39 @@ if (Number(n) > 0) {
   console.log(`follow-ups ready: ${followUps.length} (3 past due, 2 due today, 5 ahead)`);
 }
 
+// ── a first appointment for the portal students ────────────────────────────
+// The patient portal is only worth looking at if there is something in it. Two
+// fictional bookings for the two student accounts, planned like any other, so a
+// student sees a next visit, a reminder and a way to confirm it on first login.
+const [apptCols] = await pool.query(
+  `SELECT COUNT(*) AS n FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'appointments' AND COLUMN_NAME = 'starts_at'`
+);
+if (Number(apptCols[0].n) > 0) {
+  const [[{ n: apptCount }]] = await pool.query('SELECT COUNT(*) AS n FROM appointments');
+  if (Number(apptCount) === 0) {
+    const at = (days, hour, minute) => {
+      const d = new Date();
+      d.setDate(d.getDate() + days);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} `
+        + `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00`;
+    };
+    const bookings = [
+      ['2026-00001', at(5, 9, 30), 'Dr. Cruz', 'Room 3', 'Follow-up on the sprained ankle'],
+      ['2026-00002', at(12, 14, 0), 'Dr. Reyes', 'Room 1', 'Dressing change review'],
+    ];
+    for (const [patientId, startsAt, provider, location, note] of bookings) {
+      await pool.execute(
+        `INSERT INTO appointments (patient_id, kind, starts_at, provider, location, channel, status, created_at, updated_at)
+         VALUES (?, 'visit', ?, ?, ?, 'sms', 'booked', ?, ?)`,
+        [patientId, startsAt, provider, location, new Date().toISOString(), new Date().toISOString()]
+      );
+    }
+    console.log(`appointments ready: ${bookings.length} (one each for student1 and student2)`);
+  } else {
+    console.log(`appointments left alone: ${apptCount} already present`);
+  }
+}
+
 console.log('Seed complete. No real personal data was used.');
 await pool.end();

@@ -93,3 +93,63 @@ router.get('/follow-ups', wrap(async (req, res) => {
     })),
   });
 }));
+
+// ── the portal's own actions ───────────────────────────────────────────────
+// Everything below is scoped by the same ownPatientId(), so a student can only
+// act on their own appointments and only sign their own messages. The portal is
+// no longer read-only: a patient may confirm, cancel and write to the clinic,
+// and each of those is a stored fact rather than a screen state.
+import { confirmAppointment, portalMessage, patientPortal, cancelAppointment } from './clinicops.js';
+
+async function ownsAppointment(patientId, appointmentId) {
+  const [rows] = await pool.execute(
+    'SELECT id, patient_id FROM appointments WHERE id = ?', [appointmentId]);
+  if (!rows[0] || rows[0].patient_id !== patientId) {
+    // Same answer for "not yours" and "does not exist", so the portal cannot be
+    // used to find out whether somebody else has an appointment.
+    throw httpError(404, 'Appointment not found.', 'NOT_FOUND');
+  }
+  return rows[0].id;
+}
+
+router.get('/summary', wrap(async (req, res) => {
+  const patientId = ownPatientId(req);
+  res.json(await patientPortal(patientId));
+}));
+
+router.get('/appointments', wrap(async (req, res) => {
+  const patientId = ownPatientId(req);
+  const data = await patientPortal(patientId);
+  res.json({ appointments: data.appointments, nextAppointment: data.nextAppointment });
+}));
+
+router.post('/appointments/:id/respond', wrap(async (req, res) => {
+  const patientId = ownPatientId(req);
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1) throw httpError(400, 'Invalid appointment id.', 'VALIDATION');
+  await ownsAppointment(patientId, id);
+
+  const action = String(req.body?.action ?? '').trim();
+  if (action === 'confirm') {
+    const out = await confirmAppointment(id);
+    return res.json({ ...out, message: 'Thank you — your place is confirmed.' });
+  }
+  if (action === 'cancel') {
+    const out = await cancelAppointment(id, 'patient cancelled from the portal', null);
+    return res.json({
+      appointmentId: id, status: 'cancelled',
+      message: 'Your appointment is cancelled. The clinic has been told and will call if a slot opens.',
+      slotOffer: out.slotOffer ?? null,
+    });
+  }
+  throw httpError(400, 'action must be confirm or cancel.', 'VALIDATION');
+}));
+
+router.post('/messages', wrap(async (req, res) => {
+  const patientId = ownPatientId(req);
+  const saved = await portalMessage({ patientId, body: req.body?.body });
+  res.status(201).json({
+    message: saved,
+    note: 'Your message is with the clinic. A staff member will reply during clinic hours.',
+  });
+}));

@@ -96,6 +96,22 @@ shape, the public webhook must answer 400 while the console answers 401), a proc
 produced it, so a reviewer can repeat any line by hand. The single non-probe check is the
 unsigned office acceptance, and it is marked *declared* rather than passed.
 
+## The patient portal
+
+A student signs in and gets their own page, not a staff screen with a filter: the next
+visit with **I will be there** / **Cannot make it**, what is being followed up, and the
+conversation with the clinic.
+
+- **Confirm** writes the status back and cancels the nudges that have not gone out.
+- **Cancel** cancels the appointment, releases the slot and offers it to the waitlist — the
+  same path an SMS reply takes.
+- **Messaging is stored.** A message typed in the portal goes into  with
+  , alongside the SMS replies, and raises a  row for the
+  front desk (or  for the nurse when it reads like a symptom). One inbox,
+  one queue.
+- Everything is scoped by the session: another student asking for the same appointment gets
+  , and their timeline never contains the first student's words.
+
 ## Permission before the check runs
 
 The system check reads table names, file names, process state and calls this server, so it

@@ -80,7 +80,7 @@ CREATE TABLE IF NOT EXISTS inbound_messages (
   id             BIGINT PRIMARY KEY AUTO_INCREMENT,
   patient_id     VARCHAR(50) NULL,
   appointment_id INT NULL,
-  channel        ENUM('sms','whatsapp','email','voice') NOT NULL,
+  channel        ENUM('sms','whatsapp','email','voice','portal') NOT NULL,
   from_address   VARCHAR(120) NULL,
   body           VARCHAR(1000) NOT NULL,
   action         ENUM('confirm','reschedule','cancel','question','symptom','unknown')
@@ -121,6 +121,11 @@ CREATE TABLE IF NOT EXISTS waitlist (
   booked_appointment_id INT NULL,
   CONSTRAINT fk_wait_patient FOREIGN KEY (patient_id) REFERENCES patients(id)
 ) ENGINE=InnoDB;
+
+-- A portal message is a reply that never went through a provider. Widening the
+-- enum keeps one inbox for the clinic instead of a second table nobody reads.
+ALTER TABLE inbound_messages
+  MODIFY COLUMN channel ENUM('sms','whatsapp','email','voice','portal') NOT NULL;
 
 -- ── the copy that ships with the system ────────────────────────────────────
 INSERT INTO message_templates (template_key, channel, subject, body, approved, note) VALUES

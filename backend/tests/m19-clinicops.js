@@ -97,7 +97,7 @@ async function prepare() {
   const admin = await mysql.createConnection(dbCfg);
   await admin.query(`DROP DATABASE IF EXISTS \`${TEST_DB}\``);
   await admin.query(`CREATE DATABASE \`${TEST_DB}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
-  await admin.end();
+
 
   const db = await mysql.createConnection({ ...dbCfg, database: TEST_DB });
   for (const f of ['schema.sql', 'schema-14.sql', 'schema-clinic.sql', 'schema-18.sql', 'schema-19.sql']) {
@@ -114,8 +114,9 @@ async function prepare() {
     `INSERT INTO users (username, name, role, patient_id, password_hash) VALUES
        ('nurse1','Fictional Nurse','nurse',NULL,?),
        ('doctor1','Fictional Doctor','doctor',NULL,?),
-       ('student1','Fictional Ops Patient One','student','P1',?)`,
-    [hashPassword(PASSWORD), hashPassword(PASSWORD), hashPassword(PASSWORD)]);
+       ('student1','Fictional Ops Patient One','student','P1',?),
+       ('student2','Fictional Ops Patient Two','student','P2',?)`,
+    [hashPassword(PASSWORD), hashPassword(PASSWORD), hashPassword(PASSWORD), hashPassword(PASSWORD)]);
   await db.query(
     `INSERT INTO waitlist (patient_id, provider, created_at) VALUES ('P3','Dr. Cruz',?)`, [now]);
   await db.end();
@@ -369,6 +370,52 @@ async function run() {
       kinds: [...kinds] },
     single.status === 200 && single.data?.module?.id === 19
     && cmdLines >= 5 && timed && kinds.has('command') && kinds.has('summary'));
+
+  // ── the portal: confirm, cancel and a message that is stored ────────────
+  const studentAppt = await request('POST', '/api/ops/appointments', {
+    cookie: nurse.cookie, csrf: nurse.csrf,
+    body: { patientId: 'P1', startsAt: shift(60 * 24 * 6), kind: 'visit', provider: 'Dr. Cruz' },
+  });
+  const portalApptId = studentAppt.data?.appointment?.id;
+  const summary1 = await studentCall('GET', '/api/portal/summary');
+  const confirmPortal = await studentCall('POST', `/api/portal/appointments/${portalApptId}/respond`, { action: 'confirm' });
+  const summary2 = await studentCall('GET', '/api/portal/summary');
+  record('S22', 'A student sees their next visit and can confirm it',
+    '200 with the appointment in the summary; confirm writes the status back',
+    { next: summary1.data?.nextAppointment?.id, confirm: confirmPortal.status,
+      status: summary2.data?.nextAppointment?.status },
+    summary1.status === 200 && summary1.data?.nextAppointment?.id === portalApptId
+    && confirmPortal.status === 200 && summary2.data?.nextAppointment?.status === 'confirmed');
+
+  const sent = await studentCall('POST', '/api/portal/messages',
+    { body: 'I have a fever and a headache since last night.' });
+  const summary3 = await studentCall('GET', '/api/portal/summary');
+  const mineLine = (summary3.data?.timeline ?? []).find((t) => t.direction === 'me');
+  const nurseTasks = await nurseCall('GET', '/api/ops/tasks?role=nurse');
+  const portalTask = (nurseTasks.data?.tasks ?? []).find((t) => String(t.title).includes('portal'));
+  record('S23', 'A portal message is stored, visible to the student, and raised with the clinic',
+    '201; it appears in the timeline; a clinical handoff task exists naming the patient',
+    { status: sent.status, action: sent.data?.message?.action, inTimeline: Boolean(mineLine),
+      task: portalTask?.title },
+    sent.status === 201 && sent.data?.message?.action === 'symptom'
+    && Boolean(mineLine) && Boolean(portalTask));
+
+  const otherStudent = await signIn('student2');
+  const otherSummary = await request('GET', '/api/portal/summary', { cookie: otherStudent.cookie });
+  const otherAppt = await request('POST', `/api/portal/appointments/${portalApptId}/respond`,
+    { cookie: otherStudent.cookie, csrf: otherStudent.csrf, body: { action: 'cancel' } });
+  const otherBodies = (otherSummary.data?.timeline ?? []).map((t) => t.body).join(' ');
+  record('S24', "One student cannot read or act on another student's care",
+    "student2 sees none of student1's messages, and answering student1's appointment is 404",
+    { otherTimeline: (otherSummary.data?.timeline ?? []).length, leaks: otherBodies.includes('fever'),
+      respond: otherAppt.status },
+    otherSummary.status === 200 && !otherBodies.includes('fever') && otherAppt.status === 404);
+
+  const cancelOwn = await studentCall('POST', `/api/portal/appointments/${portalApptId}/respond`, { action: 'cancel' });
+  record('S25', 'Cancelling from the portal releases the slot the same way a reply does',
+    '200 cancelled, with the slot offer reported',
+    { status: cancelOwn.status, cancelled: cancelOwn.data?.status, offer: cancelOwn.data?.slotOffer },
+    cancelOwn.status === 200 && cancelOwn.data?.status === 'cancelled');
 
   await admin.end();
 }

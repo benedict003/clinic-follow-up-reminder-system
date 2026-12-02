@@ -238,11 +238,23 @@ async function main() {
     scenario: 'registration', caption: 'the register: every patient with their channel and reachability, and a Register action',
     expectText: 'Register',
   });
+  await tap('/^Messages/', { wait: 2200, optional: true });
+  await shot('19-11-portal-messages.png', {
+    scenario: 'portal', caption: 'the conversation: reminders the clinic sent, and a message the patient wrote',
+    expectText: 'CONVERSATION WITH THE CLINIC',
+  });
+
   await tap('/Register/', { wait: 2000, optional: true });
   await shot('19-08-register-sheet.png', {
     scenario: 'registration', caption: 'registering by hand: id, name, category, channel, number, mailbox, opt-out',
   });
 
+  console.log('Student portal');
+  await signIn(STUDENT);
+  await shot('19-10-portal-care.png', {
+    scenario: 'portal', caption: 'what a patient sees: their next visit, a way to confirm it, and what is being followed up',
+    expectText: 'Your next visit',
+  });
   writeFileSync(join(OUT, 'captures.json'), JSON.stringify({
     capturedAt: new Date().toISOString(), app: APP, captures: shots,
   }, null, 2));

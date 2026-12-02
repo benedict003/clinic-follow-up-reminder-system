@@ -586,3 +586,117 @@ export async function tickClinic() {
   const escalated = await escalateUnconfirmed();
   return { ...dispatched, ...escalated };
 }
+
+// ── portal: what a patient may do for themselves ───────────────────────────
+/**
+ * Confirm from the portal. Same write-back as the SMS path: the appointment is
+ * confirmed and the nudges that have not gone out are cancelled, because a
+ * confirmed visit needs no further reminding.
+ */
+export async function confirmAppointment(id) {
+  const [rows] = await pool.execute('SELECT * FROM appointments WHERE id = ?', [id]);
+  const appt = rows[0];
+  if (!appt) throw httpError(404, 'Appointment not found.', 'NOT_FOUND');
+  if (!['booked', 'confirmed'].includes(appt.status)) {
+    throw httpError(409, `That appointment is already ${appt.status}.`, 'CONFLICT');
+  }
+  await pool.execute(
+    `UPDATE appointments SET status='confirmed', version=version+1, updated_at=? WHERE id=?`,
+    [stamp(), id]);
+  const [c] = await pool.execute(
+    `UPDATE outbound_messages SET status='cancelled', error_code='CONFIRMED', updated_at=?
+      WHERE appointment_id=? AND status='queued'`, [stamp(), id]);
+  return { appointmentId: id, status: 'confirmed', cancelledMessages: c.affectedRows };
+}
+
+/**
+ * A message typed in the portal. It is stored in the same inbox as an SMS reply,
+ * so the clinic has one queue, and it always raises a task: a patient who wrote
+ * something is waiting for a person, not for an automation.
+ */
+export async function portalMessage({ patientId, body }) {
+  const text = String(body ?? '').trim().slice(0, 1000);
+  if (!text) throw httpError(400, 'Write a message first.', 'VALIDATION');
+
+  const [pts] = await pool.execute('SELECT id, name FROM patients WHERE id = ?', [patientId]);
+  const patient = pts[0];
+  if (!patient) throw httpError(404, 'Patient not found.', 'NOT_FOUND');
+
+  const [apptRows] = await pool.execute(
+    `SELECT * FROM appointments WHERE patient_id = ? AND status IN ('booked','confirmed')
+      AND starts_at >= NOW() ORDER BY starts_at ASC LIMIT 1`, [patientId]);
+  const appt = apptRows[0] ?? null;
+
+  const action = parseReply(text);
+  const now = stamp();
+  const [res] = await pool.execute(
+    `INSERT INTO inbound_messages (patient_id, appointment_id, channel, from_address, body, action, created_at)
+     VALUES (?,?,'portal',?,?,?,?)`,
+    [patientId, appt?.id ?? null, `portal:${patientId}`, text, action, now]);
+  const inboundId = res.insertId;
+
+  const clinical = action === 'symptom' || action === 'question';
+  await taskFor({
+    kind: clinical ? 'clinical_handoff' : 'other',
+    role: clinical ? 'nurse' : 'front_desk',
+    appointmentId: appt?.id ?? null,
+    patientId,
+    inboundId,
+    title: `${clinical ? (action === 'symptom' ? 'Symptom' : 'Question') : 'Message'} from ${patient.name} (portal)`,
+    detail: `"${text}". ${appt ? `Next appointment: ${appt.provider}, ${appt.starts_at}. ` : ''}`
+      + 'Sent from the patient portal, so it needs a reply from a person.',
+  });
+
+  return {
+    id: inboundId, patientId, body: text, action,
+    appointmentId: appt?.id ?? null, createdAt: now, handled: false,
+  };
+}
+
+/** Everything the portal shows in one call: who they are, what is next, what was said. */
+export async function patientPortal(patientId) {
+  const [[patient]] = await pool.execute(
+    'SELECT id, name, category, preferred_channel, opt_out, contact_number, email FROM patients WHERE id = ?',
+    [patientId]);
+  const [appointments] = await pool.execute(
+    `SELECT id, kind, starts_at, provider, location, channel, status
+       FROM appointments WHERE patient_id = ? ORDER BY starts_at DESC LIMIT 40`, [patientId]);
+  const [outbound] = await pool.execute(
+    `SELECT id, rendered_body AS body, status, sent_at, delivered_at, template_key, channel, created_at
+       FROM outbound_messages WHERE patient_id = ? ORDER BY created_at DESC LIMIT 40`, [patientId]);
+  const [inbound] = await pool.execute(
+    `SELECT id, body, action, channel, created_at, handled_at
+       FROM inbound_messages WHERE patient_id = ? ORDER BY created_at DESC LIMIT 40`, [patientId]);
+  const [followUps] = await pool.execute(
+    `SELECT id, due_date, reason, status FROM follow_ups
+      WHERE patient_id = ? ORDER BY due_date DESC LIMIT 40`, [patientId]);
+
+  const timeline = [
+    ...outbound.map((m) => ({
+      id: `out-${m.id}`, direction: 'clinic', body: m.body, at: m.sent_at ?? m.created_at,
+      status: m.status, channel: m.channel, templateKey: m.template_key,
+    })),
+    ...inbound.map((m) => ({
+      id: `in-${m.id}`, direction: 'me', body: m.body, at: m.created_at,
+      status: m.handled_at ? 'answered' : 'waiting', channel: m.channel, action: m.action,
+    })),
+  ].sort((a, b) => String(b.at).localeCompare(String(a.at)));
+
+  const next = appointments
+    .filter((a) => ['booked', 'confirmed'].includes(a.status) && new Date(a.starts_at) >= new Date())
+    .sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)))[0] ?? null;
+
+  return {
+    patient: {
+      id: patient.id, name: patient.name, category: patient.category,
+      preferredChannel: patient.preferred_channel, optOut: Boolean(patient.opt_out),
+      hasNumber: Boolean(patient.contact_number), hasEmail: Boolean(patient.email),
+    },
+    nextAppointment: next ? rowToAppointment({ ...next, patient_name: patient.name }) : null,
+    appointments: appointments.map((a) => rowToAppointment({ ...a, patient_name: patient.name })),
+    followUps: followUps.map((f) => ({
+      id: f.id, dueDate: f.due_date, reason: f.reason, status: f.status,
+    })),
+    timeline,
+  };
+}
