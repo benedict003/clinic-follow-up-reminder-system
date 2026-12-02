@@ -1,5 +1,5 @@
 PS C:\Users\lliam\StudioProjects\clinic_follow_up_reminder_system\backend> $Base = "http://localhost:3400"
->> $env:LAB_PASSWORD = "lab-password-2026"
+>> $env:LAB_PASSWORD = "<lab password from .env, redacted 2026-12-02>"
 >> @{ username='doctor1'; password=$env:LAB_PASSWORD } |
 >>   ConvertTo-Json -Compress | Set-Content -NoNewline d.json
 >> $login = curl.exe -s -c doctor.jar -X POST "$Base/api/login" `

@@ -20,6 +20,14 @@ Flutter Web on the front, everything on loopback with fictional data.
 | 17 | UAT, final technical evaluation, architecture recommendation and the handover pack | `Module17/`, `docs/lab/module17/` | `module17` |
 | 18 | Final review and defense: reminders that queue themselves, a read-only student portal, and a thirteen-act demonstration | `Module18/`, `docs/lab/module18/` | `module18` |
 
+### Where everything is
+
+| Need | File |
+| --- | --- |
+| Every required artifact, by week, with its location | `docs/EVIDENCE-INDEX.md` |
+| The twelve-section final portfolio | `docs/PORTFOLIO.md` |
+| What was checked on 2 December, and what was fixed | `docs/lab/AUDIT-2026-12-02.md` |
+
 Each module folder holds three documents: the report, the evidence portfolio and
 an operational manual. The working evidence (runs, captures, logs) lives under
 `docs/lab/moduleNN/evidence/`.
