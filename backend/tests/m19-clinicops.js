@@ -309,6 +309,43 @@ async function run() {
     { overview: overview.data?.overview },
     overview.status === 200 && typeof overview.data?.overview?.today === 'number');
 
+  // ── the register: both roles can add a patient, with a channel ──────────
+  const nurseRegisters = await nurseCall('POST', '/api/clinical/patients', {
+    id: 'P9', name: 'Fictional Walk-in Patient', category: 'employee',
+    contactNumber: '+63 900 500 0009', email: 'p9@example.test',
+    preferredChannel: 'whatsapp', optOut: false,
+  });
+  const doctorRegisters = await request('POST', '/api/clinical/patients', {
+    cookie: doctor.cookie, csrf: doctor.csrf,
+    body: { id: 'P10', name: 'Fictional Doctor Registered', category: 'student', contactNumber: '+63 900 500 0010' },
+  });
+  const badEmail = await nurseCall('POST', '/api/clinical/patients', {
+    id: 'P11', name: 'Fictional Bad Email', category: 'student', email: 'not-an-address',
+  });
+  const dup = await nurseCall('POST', '/api/clinical/patients', {
+    id: 'P9', name: 'Fictional Walk-in Patient', category: 'employee',
+  });
+  record('S19', 'A nurse and a doctor can register a patient, and the channel is kept',
+    '201 for both roles with the chosen channel stored; 400 for a bad email; 409 for a duplicate id',
+    { nurse: nurseRegisters.status, doctor: doctorRegisters.status,
+      channel: nurseRegisters.data?.patient?.preferredChannel,
+      badEmail: badEmail.status, duplicate: dup.status },
+    nurseRegisters.status === 201 && doctorRegisters.status === 201
+    && nurseRegisters.data?.patient?.preferredChannel === 'whatsapp'
+    && badEmail.status === 400 && dup.status === 409);
+
+  // ── the module report is probes, not claims ────────────────────────────
+  const report2 = await nurseCall('GET', '/api/system/modules');
+  const checks = (report2.data?.modules ?? []).flatMap((m) => m.checks ?? []);
+  const probed = checks.filter((c) => !c.declared);
+  const allNamed = probed.every((c) => typeof c.probe === 'string' && c.probe.length > 0);
+  const httpProbes = probed.filter((c) => String(c.probe).includes('HTTP')).length;
+  record('S20', 'Every module check names the probe it ran',
+    'every non-declared check carries a probe; several are live HTTP requests, not config reads',
+    { checks: checks.length, probed: probed.length, httpProbes, allNamed,
+      totals: report2.data?.totals, ms: report2.data?.durationMs },
+    report2.status === 200 && probed.length >= 25 && allNamed && httpProbes >= 5);
+
   await admin.end();
 }
 

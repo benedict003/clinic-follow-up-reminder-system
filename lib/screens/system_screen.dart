@@ -159,14 +159,27 @@ class _SystemScreenState extends State<SystemScreen> {
                                     Text(c.detail,
                                         style: t.textTheme.bodySmall?.copyWith(
                                             fontSize: 11, color: t.colorScheme.outline)),
+                                  if (c.probe.isNotEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 2),
+                                      child: Text('probe: ${c.probe}',
+                                          style: t.textTheme.bodySmall?.copyWith(
+                                              fontSize: 10.5,
+                                              fontFamily: 'monospace',
+                                              color: t.colorScheme.outline
+                                                  .withValues(alpha: 0.85))),
+                                    ),
                                 ]),
                               ),
                             ]),
                           ),
                         const Divider(height: 22),
                       ],
-                      Text('Generated ${formatWhen(r?.generatedAt)}',
-                          style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.outline)),
+                      Text(
+                        'Generated ${formatWhen(r?.generatedAt)} · '
+                        '${r?.durationMs ?? 0} ms for ${r?.totals['checks'] ?? 0} probes',
+                        style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.outline),
+                      ),
                     ],
                   ),
                 ),

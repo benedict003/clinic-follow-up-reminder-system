@@ -471,6 +471,15 @@ router.post('/patients', wrap(async (req, res) => {
   const name = String(req.body?.name ?? '').trim();
   const category = String(req.body?.category ?? 'student').trim();
   const contactNumber = cleanNote(req.body?.contactNumber, 40);
+  const email = cleanNote(req.body?.email, 200);
+  const preferredChannel = String(req.body?.preferredChannel ?? 'sms').trim();
+  const optOut = req.body?.optOut === true || req.body?.optOut === 1;
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    throw httpError(400, 'That email address does not look like one.');
+  }
+  if (!['sms', 'whatsapp', 'email', 'voice'].includes(preferredChannel)) {
+    throw httpError(400, 'preferredChannel must be sms, whatsapp, email or voice.');
+  }
   if (!id) throw httpError(400, 'A patient id is required.');
   if (id.length > 50) throw httpError(400, 'The patient id is too long.');
   if (!name) throw httpError(400, 'A patient name is required.');
@@ -479,14 +488,17 @@ router.post('/patients', wrap(async (req, res) => {
   }
   try {
     await pool.execute(
-      `INSERT INTO patients (id, name, category, contact_number) VALUES (?,?,?,?)`,
-      [id, name.slice(0, 200), category, contactNumber],
+      `INSERT INTO patients (id, name, category, contact_number, email, preferred_channel, opt_out)
+       VALUES (?,?,?,?,?,?,?)`,
+      [id, name.slice(0, 200), category, contactNumber, email, preferredChannel, optOut ? 1 : 0],
     );
   } catch (e) {
     if (e?.code === 'ER_DUP_ENTRY') throw httpError(409, `Patient ${id} already exists.`);
     throw e;
   }
-  res.status(201).json({ patient: { id, name, category, contactNumber, openFollowUps: 0 } });
+  res.status(201).json({
+    patient: { id, name, category, contactNumber, email, preferredChannel, optOut, openFollowUps: 0 },
+  });
 }));
 
 /** The lookup tables the UI needs to render a form without hard-coding them. */

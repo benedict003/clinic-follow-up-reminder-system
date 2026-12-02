@@ -214,6 +214,20 @@ async function main() {
     scenario: 'M19 / responsive', caption: 'the console at 380',
   });
 
+  console.log('Patients and registration');
+  await setViewport(1280, 800);
+  await tap('/Navigate up|Back/i', { wait: 1500, optional: true });
+  await tap('/^More$/', { wait: 1500 });
+  await tap('/Patient register/', { wait: 3000 });
+  await shot('19-07-patients.png', {
+    scenario: 'registration', caption: 'the register: every patient with their channel and reachability, and a Register action',
+    expectText: 'Register',
+  });
+  await tap('/Register/', { wait: 2000, optional: true });
+  await shot('19-08-register-sheet.png', {
+    scenario: 'registration', caption: 'registering by hand: id, name, category, channel, number, mailbox, opt-out',
+  });
+
   writeFileSync(join(OUT, 'captures.json'), JSON.stringify({
     capturedAt: new Date().toISOString(), app: APP, captures: shots,
   }, null, 2));

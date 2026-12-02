@@ -13,7 +13,7 @@ checks them live.
 
 | Stage | What happens | Code | Proved by |
 | --- | --- | --- | --- |
-| 1. Capture | A booking is validated and linked to the patient, the provider, the channel and the time | `clinicops.createAppointment`, `schema-19.sql` | S1, S2 |
+| 1. Capture | A booking is validated and linked to the patient, the provider, the channel and the time; a patient can be registered at the desk by a nurse or a doctor, with a channel and an opt-out | `clinicops.createAppointment`, `clinical.js` POST /patients, `schema-19.sql` | S1, S2, S19 |
 | 2. Plan and dispatch | Windows are planned relative to the event, eligibility and dedup applied, approved copy rendered, messages sent, receipts recorded | `planFor`, `enqueueFor`, `dispatchDue`, `advanceReceipts`, `channels/index.js` | S3–S9 |
 | 3. Respond | A reply is parsed into an action and written back: confirm cancels the remaining nudges, cancel frees the slot and offers it to the waitlist | `parseReply`, `receiveInbound`, `applyReply`, `offerSlot` | S10–S13 |
 | 4. Route | Bounces, unconfirmed appointments and clinical replies become tasks in front of a person | `taskFor`, `escalateUnconfirmed`, `tasks` screens | S12, S14, S15 |
@@ -73,12 +73,28 @@ test harnesses do to stay deterministic.
 ```powershell
 cd backend
 node --env-file=.env tests/m19-clinicops.js --label 01-ops
-# expected: 18/18 cases · capture, dispatch, reply, route
+# expected: 20/20 cases · capture, dispatch, reply, route
 ```
 
 The run owns `clinic_followup_m19` and port 3419 and writes
 `docs/lab/module19/evidence/01-ops/clinicops.json`. The console's screens are in
 `docs/lab/module19/screens/`, retaken by `capture-screens.js`.
+
+## The register, and how the module check works
+
+Patients are seeded (twenty, each with a number and a mailbox) and can be registered by hand
+from **More → Patient register → Register**: id, name, category, preferred channel, mobile,
+mailbox and opt-out. Both roles may do it, because a register a clerk cannot add to is a
+register that goes stale. A patient with no address can still be registered and booked; the
+booking sheet says that no reminder will be queued until an address is added.
+
+**Modules & system check** is not a checklist. Each line is a probe that runs when the screen
+loads and reports what it observed — an  query, a live HTTP call to this
+server (an anonymous request must answer 401, an unknown route must answer the one error
+shape, the public webhook must answer 400 while the console answers 401), a process property
+(SIGTERM listeners, worker state), or a file on disk. Every check carries the probe that
+produced it, so a reviewer can repeat any line by hand. The single non-probe check is the
+unsigned office acceptance, and it is marked *declared* rather than passed.
 
 ## Channels are simulated, and say so
 

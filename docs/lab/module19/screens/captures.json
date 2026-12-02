@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-02T06:59:54.638Z",
+  "capturedAt": "2026-12-02T07:18:47.751Z",
   "app": "http://localhost:3400/app/",
   "captures": [
     {
@@ -31,6 +31,16 @@
       "file": "19-06-today-380.png",
       "scenario": "M19 / responsive",
       "caption": "the console at 380"
+    },
+    {
+      "file": "19-07-patients.png",
+      "scenario": "registration",
+      "caption": "the register: every patient with their channel and reachability, and a Register action"
+    },
+    {
+      "file": "19-08-register-sheet.png",
+      "scenario": "registration",
+      "caption": "registering by hand: id, name, category, channel, number, mailbox, opt-out"
     }
   ]
 }

@@ -83,12 +83,18 @@ class ClinicalApi {
     required String name,
     required String category,
     String? contactNumber,
+    String? email,
+    String preferredChannel = 'sms',
+    bool optOut = false,
   }) async {
     final Map<String, dynamic> data = await _api.request('POST', '/api/clinical/patients', body: <String, dynamic>{
       'id': id,
       'name': name,
       'category': category,
       'contactNumber': contactNumber,
+      'email': email,
+      'preferredChannel': preferredChannel,
+      'optOut': optOut,
     });
     return ClinicalPatient.fromJson((data['patient'] as Map).cast<String, dynamic>());
   }

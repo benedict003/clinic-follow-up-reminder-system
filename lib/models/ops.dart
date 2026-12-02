@@ -132,15 +132,25 @@ class OpsTask {
 
 // ── the module report ──────────────────────────────────────────────────────
 class ModuleCheck {
-  const ModuleCheck({required this.name, required this.ok, required this.detail, required this.declared});
+  const ModuleCheck({
+    required this.name,
+    required this.ok,
+    required this.detail,
+    required this.declared,
+    required this.probe,
+  });
   final String name, detail;
   final bool ok, declared;
+
+  /// What the server actually ran to reach this verdict.
+  final String probe;
 
   factory ModuleCheck.fromJson(Map<String, dynamic> j) => ModuleCheck(
     name: '${j['name'] ?? ''}',
     ok: j['ok'] == true,
     detail: '${j['detail'] ?? ''}',
     declared: j['declared'] == true,
+    probe: '${j['probe'] ?? ''}',
   );
 }
 
@@ -163,10 +173,11 @@ class ModuleStatus {
 }
 
 class SystemReport {
-  const SystemReport({required this.modules, required this.totals, required this.generatedAt});
+  const SystemReport({required this.modules, required this.totals, required this.generatedAt, required this.durationMs});
   final List<ModuleStatus> modules;
   final Map<String, int> totals;
   final String generatedAt;
+  final int durationMs;
 
   factory SystemReport.fromJson(Map<String, dynamic> j) => SystemReport(
     modules: ((j['modules'] as List?) ?? const [])
@@ -174,5 +185,6 @@ class SystemReport {
         .toList(growable: false),
     totals: ((j['totals'] as Map?) ?? const {}).map((k, v) => MapEntry('$k', (v as num?)?.toInt() ?? 0)),
     generatedAt: '${j['generatedAt'] ?? ''}',
+    durationMs: (j['durationMs'] as num?)?.toInt() ?? 0,
   );
 }

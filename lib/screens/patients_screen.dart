@@ -13,6 +13,7 @@ import '../models/clinical.dart';
 import '../widgets/clinical.dart';
 import '../widgets/ui.dart';
 import 'new_follow_up_sheet.dart';
+import 'register_patient_sheet.dart';
 
 class PatientsScreen extends StatefulWidget {
   const PatientsScreen({super.key});
@@ -67,6 +68,21 @@ class _PatientsScreenState extends State<PatientsScreen> {
     }
   }
 
+  Future<void> _registerPatient() async {
+    final Object? created = await showModalBottomSheet<Object?>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (BuildContext ctx) => const RegisterPatientSheet(),
+    );
+    if (created == null) return;
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Patient registered. They can be booked now.')),
+    );
+    await _load();
+  }
+
   Future<void> _scheduleFor(ClinicalPatient p) async {
     final bool? created = await showModalBottomSheet<bool>(
       context: context,
@@ -85,6 +101,11 @@ class _PatientsScreenState extends State<PatientsScreen> {
     // Tabs do not draw their own title bar: HomeShell owns the only one. A second
     // bar made this tab read "Patients" twice.
     return Scaffold(
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _registerPatient,
+        icon: const Icon(Icons.person_add_alt_1),
+        label: const Text('Register'),
+      ),
       body: Column(
         children: <Widget>[
           Padding(
@@ -140,8 +161,8 @@ class _PatientsScreenState extends State<PatientsScreen> {
       return EmptyNote(
         icon: Icons.people_outline,
         title: 'No patient matches.',
-        detail: 'Register a patient from the Follow-ups tab when you schedule '
-            'their first follow-up.',
+        detail: 'Use Register to add them to the clinic register, or schedule their '
+            'first follow-up and register them on the way through.',
       );
     }
     return SingleChildScrollView(
@@ -164,27 +185,25 @@ class _PatientsScreenState extends State<PatientsScreen> {
                 subtitle: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text('${p.id} · ${p.category}'),
+                    Text('${p.id} · ${p.category}'
+                        '${p.preferredChannel != null ? ' · ${p.preferredChannel!.toUpperCase()}' : ''}'
+                        '${p.optOut ? ' · opted out' : ''}'),
                     Row(
                       children: <Widget>[
                         Icon(
-                          p.contactNumber == null
-                              ? Icons.phone_disabled
-                              : Icons.call_outlined,
+                          p.reachable ? Icons.call_outlined : Icons.phone_disabled,
                           size: 12,
-                          color: p.contactNumber == null
-                              ? Theme.of(context).colorScheme.error
-                              : Theme.of(context).colorScheme.outline,
+                          color: p.reachable
+                              ? Theme.of(context).colorScheme.outline
+                              : Theme.of(context).colorScheme.error,
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          p.contactNumber ?? 'No number on file',
+                          p.contactNumber ?? (p.email ?? 'No address on file'),
                           style: TextStyle(
                             fontSize: 12,
                             fontFamily: p.contactNumber == null ? null : 'monospace',
-                            color: p.contactNumber == null
-                                ? Theme.of(context).colorScheme.error
-                                : null,
+                            color: p.reachable ? null : Theme.of(context).colorScheme.error,
                           ),
                         ),
                       ],

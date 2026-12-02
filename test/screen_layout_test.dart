@@ -21,6 +21,8 @@ import 'package:clinic_follow_up_reminder_system/screens/clinic_today_screen.dar
 import 'package:clinic_follow_up_reminder_system/screens/messages_screen.dart';
 import 'package:clinic_follow_up_reminder_system/screens/tasks_screen.dart';
 import 'package:clinic_follow_up_reminder_system/screens/system_screen.dart';
+import 'package:clinic_follow_up_reminder_system/screens/register_patient_sheet.dart';
+import 'package:clinic_follow_up_reminder_system/screens/register_patient_sheet.dart';
 import 'package:clinic_follow_up_reminder_system/screens/secure_exchange_screen.dart';
 import 'package:clinic_follow_up_reminder_system/screens/settings_screen.dart';
 import 'package:clinic_follow_up_reminder_system/theme/app_theme.dart';
@@ -97,6 +99,10 @@ void main() {
 
     testWidgets('system check lays out at ${size.width.toInt()}', (WidgetTester tester) async {
       await expectCleanBuild(tester, 'system check', const SystemScreen(), size);
+    });
+
+    testWidgets('register patient sheet lays out at ${size.width.toInt()}', (WidgetTester tester) async {
+      await expectCleanBuild(tester, 'register patient', const Scaffold(body: RegisterPatientSheet()), size);
     });
 
     testWidgets('student portal lays out at ${size.width.toInt()}', (WidgetTester tester) async {

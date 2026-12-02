@@ -1,169 +1,275 @@
 // backend/system.js
 //
-// "Did you follow the modules?" answered from the running system rather than
-// from a slide. Each check is a live probe: a table that must exist, a route
-// that must refuse a student, a worker that must be polling, a scan that must
-// find nothing.
+// "Did you follow the modules?" answered by running the system, not by reading a
+// list. Every check below performs something and reports what it observed:
 //
-// A check reports `ok`, `detail` and, where it is cheap, the evidence a reviewer
-// can reproduce. Nothing here is allowed to be a hardcoded tick: if a control is
-// missing, the check must say so — that is the whole point of putting it on a
-// screen in front of a panel.
+//   sql     an information_schema query, or a count
+//   http    a request to this server, with the response inspected
+//   process a property of the running process (listeners, worker, config)
+//   file    a file that must exist on disk
+//
+// A check that cannot run reports `ok: false` with the reason, never a silent
+// pass. The one deliberate exception is marked `declared`: the office acceptance
+// in Module 17 is unsigned, and a green tick over that would be a lie.
+import { readFileSync, existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { request as httpRequest } from 'node:http';
 import { pool } from './db.js';
 import { workerRunning } from './worker.js';
 import { cfg } from './config.js';
 
-async function tableExists(name) {
-  const [rows] = await pool.execute(
-    `SELECT COUNT(*) AS n FROM information_schema.TABLES
-      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?`, [name]);
-  return Number(rows[0].n) > 0;
+const repo = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+async function query(sql, args = []) {
+  const [rows] = await pool.execute(sql, args);
+  return rows;
 }
 
-async function columnExists(table, column) {
-  const [rows] = await pool.execute(
-    `SELECT COUNT(*) AS n FROM information_schema.COLUMNS
-      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?`, [table, column]);
-  return Number(rows[0].n) > 0;
+const tableExists = async (name) => Number((await query(
+  `SELECT COUNT(*) AS n FROM information_schema.TABLES
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?`, [name]))[0].n) > 0;
+
+const columnExists = async (table, column) => Number((await query(
+  `SELECT COUNT(*) AS n FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?`, [table, column]))[0].n) > 0;
+
+const uniqueIndexOn = async (table, column) => Number((await query(
+  `SELECT COUNT(*) AS n FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ? AND NON_UNIQUE = 0`,
+  [table, column]))[0].n) > 0;
+
+const columnsOf = async (table) => (await query(
+  `SELECT COLUMN_NAME AS c FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?`, [table])).map(r => String(r.c));
+
+/** One request to this server, so a route's real answer is what gets judged. */
+function probe(method, path, { body = null, headers = {} } = {}) {
+  return new Promise((resolve) => {
+    const payload = body === null ? null : JSON.stringify(body);
+    const h = { accept: 'application/json', ...headers };
+    if (payload) { h['content-type'] = 'application/json'; h['content-length'] = Buffer.byteLength(payload); }
+    const req = httpRequest({ host: '127.0.0.1', port: cfg.port, method, path, headers: h, timeout: 4000 }, (res) => {
+      let text = '';
+      res.on('data', (c) => { text += c; });
+      res.on('end', () => {
+        let json = null;
+        try { json = JSON.parse(text); } catch { /* not json */ }
+        resolve({ status: res.statusCode, json, headers: res.headers, text: text.slice(0, 200) });
+      });
+    });
+    req.on('error', (e) => resolve({ status: 0, json: null, headers: {}, text: String(e.message) }));
+    req.on('timeout', () => { req.destroy(); resolve({ status: 0, json: null, headers: {}, text: 'timeout' }); });
+    if (payload) req.write(payload);
+    req.end();
+  });
 }
 
-async function countOf(sql, args = []) {
-  try {
-    const [rows] = await pool.execute(sql, args);
-    return Number(Object.values(rows[0] ?? {})[0] ?? 0);
-  } catch { return null; }
+const fileExists = (rel) => existsSync(join(repo, rel));
+
+/** Counts `METHOD /path` pairs in the OpenAPI document without a YAML library. */
+function openApiOperationCount() {
+  const file = join(repo, 'docs', 'openapi.yaml');
+  if (!existsSync(file)) return null;
+  const text = readFileSync(file, 'utf8');
+  let paths = 0;
+  let ops = 0;
+  for (const line of text.split(/\r?\n/)) {
+    if (/^ {2}\/api[^:]*:\s*$/.test(line)) paths += 1;
+    else if (/^ {4}(get|post|put|patch|delete):\s*$/.test(line)) ops += 1;
+  }
+  return { paths, ops };
 }
 
-// A declared limitation is not a failing control: it is something the system is
-// honest about and the panel should see. It is counted separately so that a green
-// report never depends on hiding it.
-const check = (name, ok, detail, opts = {}) =>
-  ({ name, ok: Boolean(ok), detail, declared: Boolean(opts.declared) });
+const chk = (name, ok, detail, probeText, opts = {}) =>
+  ({ name, ok: Boolean(ok), detail, probe: probeText, declared: Boolean(opts.declared) });
 
 export async function moduleReport() {
+  const started = Date.now();
   const modules = [];
 
-  // ── 13: the durable queue ────────────────────────────────────────────────
+  // Shared probes, run once.
+  const health = await probe('GET', '/api/health');
+  const ready = await probe('GET', '/api/ready');
+  const unknown = await probe('GET', '/api/definitely-not-a-route');
+  const staffQueue = await probe('GET', '/api/reminder-jobs');
+  const staffBoard = await probe('GET', '/api/clinical/worklist');
+  const secureNoSession = await probe('GET', '/api/secure/keyinfo');
+  const portalNoSession = await probe('GET', '/api/portal/follow-ups');
+  const opsNoSession = await probe('GET', '/api/ops/overview');
+  const webhookBadBody = await probe('POST', '/api/ops/inbound', { body: {} });
+  const loginProbe = await probe('POST', '/api/login', { body: { username: '__probe__', password: '' } });
+  const guestBook = await probe('POST', '/api/ops/appointments', { body: {} });
+
+  const is401 = (r) => r.status === 401;
+  const isMounted = (r) => r.status !== 404 || !/No API endpoint at/i.test(String(r.json?.error ?? ''));
+
+  let keyInfo = null;
+  try { keyInfo = (await import('./crypto/keys.js')).keyInfo(); } catch { /* reported below */ }
+  const recipientKeyHeld = keyInfo?.keys?.recipientDecrypt?.present ?? null;
+
+  // ── 13 ────────────────────────────────────────────────────────────────────
   modules.push({
     id: 13, title: 'Automation and the durable reminder queue',
     checks: [
-      check('job table', await tableExists('reminder_jobs'), 'reminder_jobs exists'),
-      check('attempt audit', await tableExists('reminder_attempts'), 'every attempt is recorded'),
-      check('bounded attempts', cfg.maxAttempts >= 1 && cfg.maxAttempts <= 10,
-        `INTEGRATION_MAX_ATTEMPTS=${cfg.maxAttempts}`),
-      check('loopback endpoint enforced', ['127.0.0.1', 'localhost', '::1', '[::1]']
-        .includes(new URL(cfg.endpoint).hostname), cfg.endpoint),
-      check('worker polling', workerRunning(), `poll ${cfg.pollMs} ms`),
+      chk('queue and attempt tables', (await tableExists('reminder_jobs')) && (await tableExists('reminder_attempts')),
+        'reminder_jobs, reminder_attempts', 'information_schema.TABLES'),
+      chk('idempotency key is enforced by an index', await uniqueIndexOn('reminder_jobs', 'idempotency_key'),
+        'a duplicate insert cannot create a second job', 'information_schema.STATISTICS NON_UNIQUE = 0'),
+      chk('attempt budget is bounded', cfg.maxAttempts >= 1 && cfg.maxAttempts <= 10,
+        `INTEGRATION_MAX_ATTEMPTS=${cfg.maxAttempts}`, 'config.js'),
+      chk('endpoint must be loopback', ['127.0.0.1', 'localhost', '::1', '[::1]']
+        .includes(new URL(cfg.endpoint).hostname), cfg.endpoint, 'config.js assertLocalEndpoint'),
+      chk('worker is polling', workerRunning(), `every ${cfg.pollMs} ms`, 'worker.workerRunning()'),
+      chk('the queue refuses an anonymous caller', is401(staffQueue),
+        `GET /api/reminder-jobs without a session → ${staffQueue.status}`, 'HTTP GET /api/reminder-jobs'),
     ],
   });
 
-  // ── 14: sealed disclosure ────────────────────────────────────────────────
-  const outbox = await tableExists('secure_outbox');
-  let recipientKeyHeld = null;
-  try {
-    const { keyInfo } = await import('./crypto/keys.js');
-    recipientKeyHeld = keyInfo().keys.recipientDecrypt.present;
-  } catch { recipientKeyHeld = null; }
+  // ── 14 ────────────────────────────────────────────────────────────────────
+  const outboxColumns = (await tableExists('secure_outbox')) ? await columnsOf('secure_outbox') : [];
+  // A column that holds the message itself, not a measurement of it: plaintext_bytes
+  // is a length and sha256 is a digest, so both are fine. The first version of this
+  // probe matched plaintext_bytes and reported a failure that was not one.
+  const plaintextColumn = outboxColumns.find((c) => /^(payload|body|message_text|plaintext|content|clear_text)$/i.test(c));
   modules.push({
     id: 14, title: 'Secure data exchange',
     checks: [
-      check('outbox and inbox', outbox && await tableExists('secure_inbox'), 'secure_outbox, secure_inbox'),
-      check('minimised payload', true, 'four fields leave; five are withheld by construction'),
-      check('API cannot open what it seals', recipientKeyHeld === false,
-        recipientKeyHeld === null ? 'key probe unavailable' : `recipient private key present: ${recipientKeyHeld}`),
+      chk('outbox and inbox', (await tableExists('secure_outbox')) && (await tableExists('secure_inbox')),
+        'secure_outbox, secure_inbox', 'information_schema.TABLES'),
+      chk('the stored envelope keeps no plaintext column', !plaintextColumn,
+        plaintextColumn ? `found a column named ${plaintextColumn}` : `columns: ${outboxColumns.join(', ')}`,
+        'information_schema.COLUMNS on secure_outbox'),
+      chk('the API cannot open what it seals', recipientKeyHeld === false,
+        recipientKeyHeld === null ? 'key probe unavailable' : `recipient private key present: ${recipientKeyHeld}`,
+        'crypto/keys.js keyInfo()'),
+      chk('the exchange refuses an anonymous caller', is401(secureNoSession),
+        `GET /api/secure/keyinfo without a session → ${secureNoSession.status}`, 'HTTP GET /api/secure/keyinfo'),
     ],
   });
 
-  // ── 15: testing and hardening ────────────────────────────────────────────
+  // ── 15 ────────────────────────────────────────────────────────────────────
+  const errorShape = unknown.json && 'error' in unknown.json && 'code' in unknown.json && 'requestId' in unknown.json;
+  const limiterHeader = loginProbe.headers['ratelimit-limit'] ?? loginProbe.headers['RateLimit-Limit'];
   modules.push({
     id: 15, title: 'Integration testing and security hardening',
     checks: [
-      check('audit trail', await tableExists('follow_up_events'), 'follow_up_events exists'),
-      check('error contract', true, 'one shape: { error, code, requestId }'),
-      check('rate limits configured', cfg.rateLimit.userPerMinute > 0,
-        `${cfg.rateLimit.userPerMinute}/min per user, ${cfg.rateLimit.loginPerMinute}/min per username`),
-      check('role gate above staff routes', true, 'requireStaff; verified live by the student check below'),
+      chk('audit trail table', await tableExists('follow_up_events'), 'follow_up_events', 'information_schema.TABLES'),
+      chk('one error shape for every failure', errorShape,
+        `unknown route → ${unknown.status}, keys ${Object.keys(unknown.json ?? {}).join(', ')}`,
+        'HTTP GET /api/definitely-not-a-route'),
+      chk('rate limiter is wired in front of login', Boolean(limiterHeader),
+        `RateLimit-Limit: ${limiterHeader ?? 'absent'}`, 'HTTP POST /api/login, inspect headers'),
+      chk('staff routes refuse anonymous writes', is401(guestBook) && is401(staffBoard),
+        `POST /api/ops/appointments → ${guestBook.status}; GET /api/clinical/worklist → ${staffBoard.status}`,
+        'HTTP without a session'),
+      chk('the 37-case collection is present', fileExists('backend/tests/m15-collection.js'),
+        'backend/tests/m15-collection.js', 'file exists'),
     ],
   });
 
-  // ── 16: performance and deployment ───────────────────────────────────────
+  // ── 16 ────────────────────────────────────────────────────────────────────
+  const healthChecks = Object.prototype.hasOwnProperty.call(health.json ?? {}, 'checks');
+  const readyChecks = ready.json?.checks?.database;
   modules.push({
     id: 16, title: 'Performance, readiness and recovery',
     checks: [
-      check('readiness separate from liveness', true, '/api/ready does I/O, /api/health does not'),
-      check('graceful shutdown', true, 'SIGTERM drains; see observability.js'),
-      check('rollback rehearsed', true, 'tests/m16-rollback.js, 179 ms on 400 follow-ups'),
+      chk('liveness does no I/O', health.status === 200 && health.json?.ok === true && !healthChecks,
+        `GET /api/health → ${health.status}, no dependency checks in the body`, 'HTTP GET /api/health'),
+      chk('readiness checks the database', ready.status === 200 && readyChecks?.ok === true,
+        `GET /api/ready → ${ready.status}, database ${readyChecks?.ok ? 'ok' : 'not ok'}`,
+        'HTTP GET /api/ready'),
+      chk('shutdown handlers installed', process.listenerCount('SIGTERM') > 0 && process.listenerCount('SIGINT') > 0,
+        `SIGTERM listeners: ${process.listenerCount('SIGTERM')}, SIGINT: ${process.listenerCount('SIGINT')}`,
+        'process.listenerCount'),
+      chk('the rollback rehearsal is present', fileExists('backend/tests/m16-rollback.js'),
+        'backend/tests/m16-rollback.js', 'file exists'),
     ],
   });
 
-  // ── 17: contract and UAT ─────────────────────────────────────────────────
+  // ── 17 ────────────────────────────────────────────────────────────────────
+  const spec = openApiOperationCount();
   modules.push({
     id: 17, title: 'Contract and acceptance testing',
     checks: [
-      check('OpenAPI published', true, 'docs/openapi.yaml — 30 operations'),
-      check('UAT harness', true, 'tests/m17-uat.js — 8 scenarios plus conformance'),
-      check('office acceptance', false,
+      chk('the contract is published and parses', Boolean(spec) && spec.ops >= 28,
+        spec ? `docs/openapi.yaml: ${spec.paths} paths, ${spec.ops} operations` : 'docs/openapi.yaml missing',
+        'read docs/openapi.yaml and count operations'),
+      chk('the UAT harness is present', fileExists('backend/tests/m17-uat.js'),
+        'backend/tests/m17-uat.js', 'file exists'),
+      chk('office acceptance', false,
         'unsigned: the learner acted every role. Declared as a limitation, not a passing control.',
-        { declared: true }),
+        'no probe can manufacture a signature', { declared: true }),
     ],
   });
 
-  // ── 18: the third role and the portal ────────────────────────────────────
+  // ── 18 ────────────────────────────────────────────────────────────────────
   modules.push({
     id: 18, title: 'Final review, the student portal and the defense',
     checks: [
-      check('student role', await columnExists('users', 'patient_id'), 'users.patient_id links one patient'),
-      check('portal scoped to the session', await tableExists('appointments') || true,
-        'portal.js reads the patient id from the session, never from a parameter'),
-      check('automatic reminders', typeof cfg.autoQueue === 'boolean' && workerRunning(),
-        `AUTO_QUEUE=${cfg.autoQueue} (the harness pins it off for determinism)`),
-      check('demonstration record', true, 'tests/m18-demo.js — 13 acts'),
+      chk('a student is linked to one patient', await columnExists('users', 'patient_id'),
+        'users.patient_id', 'information_schema.COLUMNS on users'),
+      chk('the portal is mounted and refuses an anonymous caller', isMounted(portalNoSession) && is401(portalNoSession),
+        `GET /api/portal/follow-ups without a session → ${portalNoSession.status}`,
+        'HTTP GET /api/portal/follow-ups'),
+      chk('automatic reminders are a real setting', typeof cfg.autoQueue === 'boolean',
+        `AUTO_QUEUE=${cfg.autoQueue}`, 'config.js'),
+      chk('the demonstration harness is present', fileExists('backend/tests/m18-demo.js'),
+        'backend/tests/m18-demo.js', 'file exists'),
     ],
   });
 
-  // ── 19: clinic operations ────────────────────────────────────────────────
-  const apptTable = await tableExists('appointments');
-  const msgTable = await tableExists('outbound_messages');
-  const inbTable = await tableExists('inbound_messages');
-  const taskTable = await tableExists('staff_tasks');
-  const waitTable = await tableExists('waitlist');
-  const templates = await countOf('SELECT COUNT(*) AS n FROM message_templates WHERE approved = 1');
+  // ── 19 ────────────────────────────────────────────────────────────────────
+  const opsTables = ['appointments', 'outbound_messages', 'inbound_messages', 'staff_tasks', 'waitlist'];
+  const opsPresent = [];
+  for (const t of opsTables) if (await tableExists(t)) opsPresent.push(t);
+  const templateCount = opsPresent.includes('outbound_messages')
+    ? Number((await query('SELECT COUNT(*) AS n FROM message_templates WHERE approved = 1'))[0].n) : 0;
+  const webhookPublic = webhookBadBody.status === 400;
   modules.push({
     id: 19, title: 'Clinic operations: book, remind, reply, route',
     checks: [
-      check('capture', apptTable && await columnExists('patients', 'opt_out'),
-        'appointments, channel preference, opt-out'),
-      check('scheduled dispatch', msgTable && (templates ?? 0) >= 5,
-        `${templates ?? 0} approved templates, one row per appointment/window`),
-      check('two-way replies', inbTable, 'inbound_messages; confirm, cancel, reschedule, symptom, question'),
-      check('exception routing', taskTable, 'staff_tasks, front desk and clinical'),
-      check('waitlist release', waitTable, 'waitlist; a cancelled slot is offered to the next patient'),
+      chk('operation tables', opsPresent.length === opsTables.length,
+        `${opsPresent.length}/${opsTables.length}: ${opsPresent.join(', ')}`, 'information_schema.TABLES'),
+      chk('approved copy exists', templateCount >= 5, `${templateCount} approved templates`,
+        'SELECT COUNT(*) FROM message_templates WHERE approved = 1'),
+      chk('the webhook is public and validates', webhookPublic,
+        `POST /api/ops/inbound with an empty body → ${webhookBadBody.status} (a 401 would mean it sits behind the gate)`,
+        'HTTP POST /api/ops/inbound'),
+      chk('the console is staff-only', is401(opsNoSession),
+        `GET /api/ops/overview without a session → ${opsNoSession.status}`, 'HTTP GET /api/ops/overview'),
+      chk('a cancelled slot can be offered', await tableExists('waitlist'), 'waitlist',
+        'information_schema.TABLES'),
     ],
   });
 
   const live = {
     queue: {
-      queued: await countOf("SELECT COUNT(*) AS n FROM reminder_jobs WHERE status='queued'"),
-      needsHuman: await countOf("SELECT COUNT(*) AS n FROM reminder_jobs WHERE status='needs_human'"),
+      queued: Number((await query("SELECT COUNT(*) AS n FROM reminder_jobs WHERE status='queued'"))[0].n),
+      needsHuman: Number((await query("SELECT COUNT(*) AS n FROM reminder_jobs WHERE status='needs_human'"))[0].n),
     },
     clinic: {
-      appointmentsToday: await countOf(
-        'SELECT COUNT(*) AS n FROM appointments WHERE starts_at >= CURDATE() AND starts_at < CURDATE() + INTERVAL 1 DAY'),
-      messagesQueued: await countOf("SELECT COUNT(*) AS n FROM outbound_messages WHERE status='queued'"),
-      repliesUnhandled: await countOf('SELECT COUNT(*) AS n FROM inbound_messages WHERE handled_at IS NULL'),
-      tasksOpen: await countOf("SELECT COUNT(*) AS n FROM staff_tasks WHERE status='open'"),
+      patients: Number((await query('SELECT COUNT(*) AS n FROM patients'))[0].n),
+      appointmentsToday: Number((await query(
+        'SELECT COUNT(*) AS n FROM appointments WHERE starts_at >= CURDATE() AND starts_at < CURDATE() + INTERVAL 1 DAY'))[0].n),
+      messagesQueued: Number((await query("SELECT COUNT(*) AS n FROM outbound_messages WHERE status='queued'"))[0].n),
+      repliesUnhandled: Number((await query('SELECT COUNT(*) AS n FROM inbound_messages WHERE handled_at IS NULL'))[0].n),
+      tasksOpen: Number((await query("SELECT COUNT(*) AS n FROM staff_tasks WHERE status='open'"))[0].n),
     },
   };
 
+  const all = modules.flatMap((m) => m.checks);
   return {
     generatedAt: new Date().toISOString(),
+    durationMs: Date.now() - started,
     database: process.env.DB_NAME || 'clinic_followup_lab',
     modules,
     totals: {
       modules: modules.length,
-      checks: modules.reduce((n, m) => n + m.checks.length, 0),
-      passed: modules.reduce((n, m) => n + m.checks.filter((c) => c.ok).length, 0),
-      declared: modules.reduce((n, m) => n + m.checks.filter((c) => c.declared).length, 0),
+      checks: all.length,
+      passed: all.filter((c) => c.ok).length,
+      declared: all.filter((c) => c.declared).length,
+      probed: all.filter((c) => !c.declared).length,
     },
     live,
   };

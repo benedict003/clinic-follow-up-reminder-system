@@ -66,6 +66,9 @@ class ClinicalPatient {
     required this.name,
     required this.category,
     this.contactNumber,
+    this.email,
+    this.preferredChannel,
+    this.optOut = false,
     this.birthDate,
     this.openFollowUps = 0,
   });
@@ -74,14 +77,25 @@ class ClinicalPatient {
   final String name;
   final String category;
   final String? contactNumber;
+  final String? email;
+  final String? preferredChannel;
+  final bool optOut;
   final String? birthDate;
   final int openFollowUps;
+
+  /// A patient the clinic cannot reach on the chosen channel is worth showing as
+  /// such: the reminder will be planned and then refused for want of an address.
+  bool get reachable => (contactNumber != null && contactNumber!.trim().isNotEmpty)
+      || (email != null && email!.trim().isNotEmpty);
 
   factory ClinicalPatient.fromJson(Map<String, dynamic> j) => ClinicalPatient(
     id: '${j['id']}',
     name: '${j['name']}',
     category: '${j['category'] ?? 'student'}',
     contactNumber: j['contactNumber']?.toString(),
+    email: j['email']?.toString(),
+    preferredChannel: j['preferredChannel']?.toString(),
+    optOut: j['optOut'] == true,
     birthDate: j['birthDate']?.toString(),
     openFollowUps: (j['openFollowUps'] as num?)?.toInt() ?? 0,
   );
