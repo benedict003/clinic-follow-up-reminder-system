@@ -18,8 +18,15 @@ if (!PASSWORD || PASSWORD.length < 12) {
 const users = [
   { username: 'nurse1',   name: 'Nurse One',           role: 'nurse',   patientId: null },
   { username: 'doctor1',  name: 'Doctor One',          role: 'doctor',  patientId: null },
+  // Six student accounts, deliberately in different situations, so the portal can
+  // be shown as a product rather than as one lucky path: a visit waiting for an
+  // answer, a confirmed visit, a post-visit check-in, and one with nothing booked.
   { username: 'student1', name: 'Fictional Student A', role: 'student', patientId: '2026-00001' },
   { username: 'student2', name: 'Fictional Student B', role: 'student', patientId: '2026-00002' },
+  { username: 'student3', name: 'Fictional Student D', role: 'student', patientId: '2026-00003' },
+  { username: 'student4', name: 'Fictional Student E', role: 'student', patientId: '2026-00004' },
+  { username: 'student5', name: 'Fictional Student F', role: 'student', patientId: '2026-00005' },
+  { username: 'student6', name: 'Fictional Student G', role: 'student', patientId: '2026-00006' },
 ];
 
 const patients = [
@@ -119,42 +126,58 @@ if (Number(n) > 0) {
   console.log(`follow-ups ready: ${followUps.length} (3 past due, 2 due today, 5 ahead)`);
 }
 
-// ── a first appointment for the portal students ────────────────────────────
-// The patient portal is only worth looking at if there is something in it. Two
-// fictional bookings for the two student accounts, planned like any other, so a
-// student sees a next visit, a reminder and a way to confirm it on first login.
+// ── a first appointment for each portal student ───────────────────────────
+// Six student logins, deliberately in six different situations, so the portal can
+// be shown as a product instead of one lucky path. Two have a visit waiting for an
+// answer, one is already confirmed, one has a post-visit check-in today, one has a
+// distant booking, and one has nothing booked at all — the empty state is part of
+// the demonstration, not an accident.
 const [apptCols] = await pool.query(
   `SELECT COUNT(*) AS n FROM information_schema.COLUMNS
     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'appointments' AND COLUMN_NAME = 'starts_at'`
 );
+const portalLogins = [];
 if (Number(apptCols[0].n) > 0) {
-  const [[{ n: apptCount }]] = await pool.query('SELECT COUNT(*) AS n FROM appointments');
-  if (Number(apptCount) === 0) {
-    const at = (days, hour, minute) => {
-      const d = new Date();
-      d.setDate(d.getDate() + days);
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} `
-        + `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00`;
-    };
-    const bookings = [
-      ['2026-00001', at(5, 9, 30), 'Dr. Cruz', 'Room 3', 'Follow-up on the sprained ankle'],
-      ['2026-00002', at(12, 14, 0), 'Dr. Reyes', 'Room 1', 'Dressing change review'],
-    ];
-    // Plan the reminders through the same code the API uses, so a seeded booking
-    // behaves like a real one: the portal then shows clinic messages, not only the
-    // patient's side of the conversation.
-    const { enqueueFor } = await import('../clinicops.js');
-    for (const [patientId, startsAt, provider, location, note] of bookings) {
-      const [res] = await pool.execute(
-        `INSERT INTO appointments (patient_id, kind, starts_at, provider, location, channel, status, created_at, updated_at)
-         VALUES (?, 'visit', ?, ?, ?, 'sms', 'booked', ?, ?)`,
-        [patientId, startsAt, provider, location, new Date().toISOString(), new Date().toISOString()]
-      );
-      await enqueueFor(res.insertId, null);
-    }
-    console.log(`appointments ready: ${bookings.length} (one each for student1 and student2)`);
-  } else {
-    console.log(`appointments left alone: ${apptCount} already present`);
+  const at = (days, hour, minute) => {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} `
+      + `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00`;
+  };
+  const bookings = [
+    { id: '2026-00001', user: 'student1', days: 5, hour: 9, minute: 30, provider: 'Dr. Cruz', room: 'Room 3', kind: 'visit', status: 'booked', note: 'visit in five days, waiting for an answer' },
+    { id: '2026-00002', user: 'student2', days: 12, hour: 14, minute: 0, provider: 'Dr. Reyes', room: 'Room 1', kind: 'visit', status: 'booked', note: 'visit in twelve days' },
+    { id: '2026-00003', user: 'student3', days: 3, hour: 10, minute: 0, provider: 'Dr. Cruz', room: 'Room 2', kind: 'visit', status: 'booked', note: 'visit in three days, reminders due now' },
+    { id: '2026-00004', user: 'student4', days: 10, hour: 15, minute: 30, provider: 'Dr. Lim', room: 'Room 4', kind: 'visit', status: 'confirmed', note: 'already confirmed' },
+    { id: '2026-00005', user: 'student5', days: 0, hour: 8, minute: 30, provider: 'Dr. Reyes', room: 'Room 1', kind: 'post_visit', status: 'booked', note: 'post-visit check-in today' },
+    { id: '2026-00006', user: 'student6', days: null, hour: 0, minute: 0, provider: null, room: null, kind: null, status: null, note: 'nothing booked — the empty state' },
+  ];
+
+  // Planned through the same code the API uses, so a seeded booking behaves like a
+  // real one: the portal then shows clinic messages, not only the patient's side.
+  const { enqueueFor } = await import('../clinicops.js');
+  for (const b of bookings) {
+    if (b.days === null) { portalLogins.push(b); continue; }
+    const [existing] = await pool.query(
+      'SELECT id FROM appointments WHERE patient_id = ? LIMIT 1', [b.id]);
+    if (existing.length) { portalLogins.push(b); continue; }
+    const [res] = await pool.execute(
+      `INSERT INTO appointments (patient_id, kind, starts_at, provider, location, channel, status, created_at, updated_at)
+       VALUES (?,?,?,?,?,'sms',?,?,?)`,
+      [b.id, b.kind, at(b.days, b.hour, b.minute), b.provider, b.room, b.status,
+        new Date().toISOString(), new Date().toISOString()]
+    );
+    // A confirmed visit needs no more nudges; only plan for the ones awaiting an answer.
+    if (b.status === 'booked') await enqueueFor(res.insertId, null);
+    portalLogins.push(b);
+  }
+  console.log('appointments ready for the portal students');
+}
+
+if (portalLogins.length) {
+  console.log('\nPortal logins — password from LAB_PASSWORD:');
+  for (const b of portalLogins) {
+    console.log(`  ${b.user.padEnd(9)} ${b.id}  ${b.note}`);
   }
 }
 

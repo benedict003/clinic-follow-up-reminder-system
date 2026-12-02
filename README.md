@@ -35,6 +35,24 @@ npm start
 # http://localhost:3400/app/
 ```
 
+#### Logins for a demonstration
+
+All accounts use the password in `LAB_PASSWORD` (`lab-password-2026` in the lab).
+
+| Username | Role | What it shows |
+| --- | --- | --- |
+| `doctor1` | doctor | the console, retries with a reason, the disclosure history |
+| `nurse1` | nurse | booking, recording a call, the register (no close, no retry) |
+| `student1` | student | a **confirmed** visit, a reminder the clinic sent, their own messages |
+| `student2` | student | a visit **waiting for an answer** — tap *I will be there* |
+| `student3` | student | a visit in three days with reminders already sent |
+| `student4` | student | a confirmed visit ten days out, nothing pending |
+| `student5` | student | an upcoming visit after a post-visit check-in |
+| `student6` | student | **nothing booked** — the empty state, which is part of the demonstration |
+
+Each student is linked to one patient row, and the server refuses any request for
+another patient's data, so switching accounts is enough to prove the boundary.
+
 ### Where everything is
 
 | Need | File |
