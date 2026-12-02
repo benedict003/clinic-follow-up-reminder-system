@@ -98,7 +98,17 @@ export function status(actor) {
   const c = current(actor);
   return {
     allowed: Boolean(c),
-    consent: c,
+    // Wire shape: the console formats a date, so expiresAt is ISO and the calling
+    // code does not have to know whether it came from memory or the desktop file.
+    consent: c ? {
+      by: c.by,
+      source: c.source,
+      note: c.note ?? null,
+      grantedAt: c.grantedAt,
+      expiresAt: new Date(c.expiresAt).toISOString(),
+      expiresInMs: Math.max(0, c.expiresAt - Date.now()),
+      scopes: c.scopes,
+    } : null,
     scopes: SCOPES,
     ttlMs: TTL_MS,
     desktopFile: DESKTOP_FILE,

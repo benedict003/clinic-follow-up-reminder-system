@@ -210,6 +210,11 @@ async function main() {
     expectText: 'Allow the system check',
   });
   await tap('/Allow for/', { wait: 3500 });
+  await tap('/Permission granted/', { wait: 2000, optional: true });
+  await shot('19-05b-permission-granted.png', {
+    scenario: 'consent', caption: 'the same permission afterwards: who allowed it, on what basis, and when it lapses',
+  });
+  await tap('/Close/', { wait: 1200, optional: true });
   await tap('/^Run$/', { wait: 4000, optional: true });
   await shot('19-05-system-check.png', {
     scenario: 'Modules 13-19', caption: 'the approved run: probes executing against the running server, typed as they finish',

@@ -138,6 +138,96 @@ class _SystemScreenState extends State<SystemScreen> {
         '${mins >= 0 ? ' · ${mins + 1} min left' : ''}';
   }
 
+  /// The permission, at any time — not only on first use. After it is granted the
+  /// prompt is replaced by a banner, and without this there is no way to see the
+  /// terms or the expiry again except by waiting or withdrawing blind.
+  Future<void> _showPermission() async {
+    final CheckConsent? c = _consent;
+    final bool allowed = c?.allowed == true;
+    final int minutes = ((c?.ttlMs ?? 600000) / 60000).round();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (BuildContext ctx) {
+        final ThemeData t = Theme.of(ctx);
+        return Padding(
+          padding: EdgeInsets.only(
+              left: 20, right: 20, top: 4, bottom: MediaQuery.of(ctx).viewInsets.bottom + 20),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Row(children: <Widget>[
+                  Icon(allowed ? Icons.lock_open : Icons.lock_outline,
+                      color: allowed ? Palette.accent : const Color(0xFF8A6D1F)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(allowed ? 'Permission granted' : 'Permission needed',
+                        style: t.textTheme.titleMedium),
+                  ),
+                ]),
+                const SizedBox(height: 6),
+                Text(
+                  allowed
+                      ? 'Approved by ${c!.by} · ${c.source} · until ${_expiryLabel()}. '
+                          'It expires on its own, and you can withdraw it now.'
+                      : 'The check runs read-only probes against this machine. '
+                          'Nothing runs until you allow it.',
+                  style: t.textTheme.bodySmall,
+                ),
+                const SizedBox(height: 14),
+                Text('What it reads', style: t.textTheme.labelLarge),
+                const SizedBox(height: 6),
+                for (final MapEntry<String, String> e in (c?.scopes ?? const <String, String>{}).entries)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4, left: 2),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
+                      const Padding(
+                        padding: EdgeInsets.only(top: 6, right: 8),
+                        child: Icon(Icons.circle, size: 5, color: Color(0xFF8A6D1F)),
+                      ),
+                      Expanded(child: Text(e.value, style: t.textTheme.bodySmall)),
+                    ]),
+                  ),
+                const SizedBox(height: 10),
+                Text(
+                  'It never reads patient records, passwords, keys or tokens, and nothing leaves this computer.',
+                  style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.outline),
+                ),
+                const SizedBox(height: 16),
+                if (allowed)
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      Navigator.pop(ctx);
+                      await _revoke();
+                    },
+                    icon: const Icon(Icons.lock_outline),
+                    label: const Text('Withdraw permission'),
+                  )
+                else
+                  FilledButton.icon(
+                    onPressed: () async {
+                      Navigator.pop(ctx);
+                      await _grant();
+                    },
+                    icon: const Icon(Icons.lock_open),
+                    label: Text('Allow for $minutes minutes'),
+                  ),
+                const SizedBox(height: 6),
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Close'),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _runAll() async {
     if (_runningAll || _report == null) return;
     setState(() => _runningAll = true);
@@ -161,6 +251,14 @@ class _SystemScreenState extends State<SystemScreen> {
       appBar: AppBar(
         title: const Text('Modules & system check'),
         actions: <Widget>[
+          IconButton(
+            tooltip: _consent?.allowed == true ? 'Permission granted — review' : 'Permission required',
+            onPressed: _showPermission,
+            icon: Icon(
+              _consent?.allowed == true ? Icons.lock_open : Icons.lock_outline,
+              color: _consent?.allowed == true ? const Color(0xFFB7F0C2) : Colors.white,
+            ),
+          ),
           TextButton.icon(
             onPressed: _runningAll ? null : _runAll,
             icon: _runningAll
@@ -217,7 +315,10 @@ class _SystemScreenState extends State<SystemScreen> {
                       ),
                       if (_consent?.allowed == true) ...<Widget>[
                         const SizedBox(height: 8),
-                        Container(
+                        InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: _showPermission,
+                          child: Container(
                           padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
                           decoration: BoxDecoration(
                             color: Palette.accent.withValues(alpha: 0.08),
@@ -233,11 +334,12 @@ class _SystemScreenState extends State<SystemScreen> {
                               ),
                             ),
                             TextButton(
-                              onPressed: _revoke,
+                              onPressed: _showPermission,
                               style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-                              child: const Text('Withdraw', style: TextStyle(fontSize: 12)),
+                              child: const Text('Details', style: TextStyle(fontSize: 12)),
                             ),
                           ]),
+                          ),
                         ),
                       ],
                       const SizedBox(height: 8),
