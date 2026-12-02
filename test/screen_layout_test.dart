@@ -24,6 +24,7 @@ import 'package:clinic_follow_up_reminder_system/screens/system_screen.dart';
 import 'package:clinic_follow_up_reminder_system/screens/secure_exchange_screen.dart';
 import 'package:clinic_follow_up_reminder_system/screens/settings_screen.dart';
 import 'package:clinic_follow_up_reminder_system/theme/app_theme.dart';
+import 'package:clinic_follow_up_reminder_system/widgets/ops.dart';
 
 void main() {
   /// Layout and hit-test a screen at both capture widths (the module report
@@ -111,4 +112,37 @@ void main() {
       await expectCleanBuild(tester, 'login', LoginScreen(onSignedIn: () {}), size);
     });
   }
+
+  // The console's section label sits in a Row next to a segmented control. A
+  // widget with a flex child (Expanded) used as a non-flex Row child throws
+  // "children have non-zero flex but incoming width constraints are unbounded",
+  // and after that exception every tap in the app dies while the screen still
+  // paints — which is exactly how a frozen UI looks. This test holds that shape.
+  testWidgets('section label survives being placed in a Row', (WidgetTester tester) async {
+    final List<String> errors = <String>[];
+    final void Function(FlutterErrorDetails)? previous = FlutterError.onError;
+    FlutterError.onError = (FlutterErrorDetails d) => errors.add(d.exceptionAsString());
+
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light(),
+      home: Scaffold(
+        body: Column(children: <Widget>[
+          Row(children: <Widget>[
+            Expanded(child: SectionLabel(text: "Today's appointments")),
+            const SizedBox(width: 10),
+            const Text('segmented'),
+          ]),
+          Row(children: <Widget>[
+            const SectionLabel(text: 'a label with its own width'),
+            const SizedBox(width: 10),
+            const Text('control'),
+          ]),
+        ]),
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    FlutterError.onError = previous;
+    expect(errors, isEmpty, reason: 'SectionLabel must not use flex inside a Row');
+  });
 }

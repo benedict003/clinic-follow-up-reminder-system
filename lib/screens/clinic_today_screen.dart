@@ -147,8 +147,11 @@ class _ClinicTodayScreenState extends State<ClinicTodayScreen> {
                       ]),
                       const SizedBox(height: 20),
                       Row(children: <Widget>[
-                        SectionLabel(text: _scope == 'today' ? "Today's appointments" : 'Next 30 days'),
-                        const Spacer(),
+                        Expanded(
+                          child: SectionLabel(
+                              text: _scope == 'today' ? "Today's appointments" : 'Next 30 days'),
+                        ),
+                        const SizedBox(width: 10),
                         SegmentedButton<String>(
                           style: const ButtonStyle(visualDensity: VisualDensity.compact),
                           segments: const <ButtonSegment<String>>[

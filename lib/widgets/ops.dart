@@ -118,6 +118,9 @@ class OpsStat extends StatelessWidget {
   }
 }
 
+//      A section label must be usable inside a Row. It takes only the width its
+//      text needs (mainAxisSize.min, no flex child), because a Row gives a
+//      non-flex child unbounded width and an Expanded there throws in debug.
 class SectionLabel extends StatelessWidget {
   const SectionLabel({super.key, required this.text, this.trailing});
   final String text;
@@ -128,13 +131,11 @@ class SectionLabel extends StatelessWidget {
     final t = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8, top: 4),
-      child: Row(children: <Widget>[
-        Expanded(
-          child: Text(text.toUpperCase(),
-              style: t.textTheme.labelSmall?.copyWith(
-                  letterSpacing: 0.8, color: t.colorScheme.outline, fontWeight: FontWeight.w700)),
-        ),
-        ?trailing,
+      child: Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
+        Text(text.toUpperCase(),
+            style: t.textTheme.labelSmall?.copyWith(
+                letterSpacing: 0.8, color: t.colorScheme.outline, fontWeight: FontWeight.w700)),
+        if (trailing != null) ...<Widget>[const SizedBox(width: 8), trailing!],
       ]),
     );
   }
