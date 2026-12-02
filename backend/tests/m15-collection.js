@@ -178,7 +178,7 @@ async function prepareDatabase() {
   await admin.end();
 
   const db = await mysql.createConnection({ ...dbCfg, database: TEST_DB });
-  const files = ['schema.sql', 'schema-14.sql', 'schema-clinic.sql'];
+  const files = ['schema.sql', 'schema-14.sql', 'schema-clinic.sql', 'schema-18.sql'];
   for (const f of files) {
     const raw = (await import('node:fs')).readFileSync(join(backendDir, f), 'utf8');
     for (const stmt of statementsOf(raw)) {
@@ -238,6 +238,10 @@ function startApi() {
       DB_NAME: TEST_DB,
       PORT: String(API_PORT),
       INTEGRATION_ENDPOINT: STUB_URL,
+      // Module 18 made the worker queue due follow-ups by itself. This suite's
+      // expectations were written when queueing was manual, so the behaviour is
+      // pinned off here rather than silently changing what these numbers mean.
+      AUTO_QUEUE: 'false',
       INTEGRATION_POLL_MS: '250',
       INTEGRATION_TIMEOUT_MS: '700',
       INTEGRATION_MAX_ATTEMPTS: '3',

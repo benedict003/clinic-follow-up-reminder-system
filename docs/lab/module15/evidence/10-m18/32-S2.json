@@ -1,0 +1,15 @@
+{
+  "id": "S2",
+  "label": "10-m18",
+  "topic": "hardening",
+  "title": "An inbound correlation id is preserved for tracing",
+  "startedAt": "2026-12-02T05:45:38.694Z",
+  "expected": {
+    "echoed": "m15-trace-0123456789"
+  },
+  "actual": {
+    "echoed": "m15-trace-0123456789"
+  },
+  "pass": true,
+  "ms": 2
+}

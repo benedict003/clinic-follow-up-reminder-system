@@ -112,7 +112,7 @@ async function prepare() {
   await admin.end();
 
   const db = await mysql.createConnection({ ...dbCfg, database: TEST_DB });
-  for (const f of ['schema.sql', 'schema-14.sql', 'schema-clinic.sql']) {
+  for (const f of ['schema.sql', 'schema-14.sql', 'schema-clinic.sql', 'schema-18.sql']) {
     for (const stmt of statementsOf(readFileSync(join(backendDir, f), 'utf8'))) await db.query(stmt);
   }
   const now = new Date().toISOString();
@@ -152,7 +152,8 @@ const log = [];
 function startApi() {
   const child = spawn(process.execPath, ['--env-file=.env', 'server.js'], {
     cwd: backendDir,
-    env: { ...process.env, DB_NAME: TEST_DB, PORT: String(PORT), INTEGRATION_POLL_MS: '60000' },
+    env: { ...process.env, DB_NAME: TEST_DB, PORT: String(PORT), INTEGRATION_POLL_MS: '60000',
+      AUTO_QUEUE: 'false' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   const onData = (b) => { for (const l of b.toString().split('\n')) if (l.trim()) log.push(l.trim()); };

@@ -184,7 +184,7 @@ async function prepareDatabase() {
   await admin.end();
 
   const db = await mysql.createConnection({ ...dbCfg, database: TEST_DB });
-  for (const f of ['schema.sql', 'schema-14.sql', 'schema-clinic.sql']) {
+  for (const f of ['schema.sql', 'schema-14.sql', 'schema-clinic.sql', 'schema-18.sql']) {
     for (const stmt of statementsOf(readFileSync(join(backendDir, f), 'utf8'))) {
       await db.query(stmt);
     }
@@ -232,6 +232,7 @@ function startApi(extraEnv = {}) {
       DB_NAME: TEST_DB,
       PORT: String(API_PORT),
       INTEGRATION_POLL_MS: '250',
+      AUTO_QUEUE: 'false',
       // Capacity is not the same question as abuse. The rate limiter is a
       // deliberate ceiling; leaving it in place would measure the ceiling and not
       // the server. It is raised here for the capacity phases and verified
@@ -420,6 +421,7 @@ async function checkLimiter() {
     cwd: backendDir,
     env: {
       ...process.env, DB_NAME: TEST_DB, PORT: String(port), INTEGRATION_POLL_MS: '60000',
+      AUTO_QUEUE: 'false',
       // 10 is the floor cfg.rateLimit clamps to; asking for 5 silently becomes 10
       // and the check then measures nothing.
       RATE_LIMIT_USER_PER_MIN: '10', RATE_LIMIT_ADDRESS_PER_MIN: '10',

@@ -1,0 +1,15 @@
+{
+  "id": "D3",
+  "label": "10-m18",
+  "topic": "duplicate",
+  "title": "Registering an existing patient id returns 409",
+  "startedAt": "2026-12-02T05:45:33.329Z",
+  "expected": {
+    "status": 409
+  },
+  "actual": {
+    "status": 409
+  },
+  "pass": true,
+  "ms": 5
+}

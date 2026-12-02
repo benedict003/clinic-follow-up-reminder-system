@@ -1,0 +1,15 @@
+{
+  "id": "A6",
+  "label": "10-m18",
+  "topic": "authentication",
+  "title": "A session revoked server-side no longer authenticates",
+  "startedAt": "2026-12-02T05:45:33.092Z",
+  "expected": {
+    "status": 401
+  },
+  "actual": {
+    "status": 401
+  },
+  "pass": true,
+  "ms": 5
+}

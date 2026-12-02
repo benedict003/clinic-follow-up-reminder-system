@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Clinic Follow-Up Reminder System API
   version: 1.0.0
-  summary: The HTTP interface of the clinic follow-up register, across Modules 13 to 16.
+  summary: The HTTP interface of the clinic follow-up register, across Modules 13 to 18.
   description: |
     One Express application serves the Flutter Web client and this API from the
     same origin, so the browser session cookie is first-party and no CORS
@@ -14,10 +14,12 @@ info:
     answers `401 UNAUTHENTICATED`, never `403`, so an anonymous caller cannot infer
     that a resource exists.
 
-    **Roles.** `doctor` and `nurse`. A nurse may read, record a contact attempt and
-    reschedule; only a doctor may close a follow-up or read the disclosure
-    history. Refusal is `403 FORBIDDEN_ROLE`, enforced on the server because hiding
-    a control in the interface is not a control.
+    **Roles.** `doctor`, `nurse` and `student`. A nurse may read, record a contact
+    attempt and reschedule; only a doctor may close a follow-up or read the disclosure
+    history. A student may read only their own follow-ups, through `/api/portal`, and
+    nothing else: every staff route refuses the third role. Refusal is
+    `403 FORBIDDEN_ROLE`, enforced on the server because hiding a control in the
+    interface is not a control.
 
     **Errors.** Every failure has one shape: `{ error, code, requestId }`. `error`
     is a sentence for a person, `code` is stable for a program, and `requestId`
@@ -50,6 +52,8 @@ tags:
     description: Sign in, resume, sign out.
   - name: clinical
     description: The follow-up board, one record, and the clinical actions (Module 15).
+  - name: portal
+    description: A student's own follow-ups, read-only. Identity comes from the session; there is no parameter that could name another patient (Module 18).
   - name: reminders
     description: The durable reminder queue and its audit trail (Module 13).
   - name: secure-exchange
@@ -464,6 +468,66 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/LabelledOption' }
                   today: { type: string, format: date }
+
+  /api/portal/me:
+    get:
+      tags: [portal]
+      summary: The signed-in student's own patient record
+      description: |
+        Returns the patient this account is linked to. An account with no link answers
+        `403 NO_PATIENT_LINK` rather than an empty result: "not linked" and "nothing to
+        show" are different problems and only one of them is the office's to fix.
+        Staff accounts answer `403 FORBIDDEN_ROLE` — this area is the student's.
+      responses:
+        '200':
+          description: The linked patient.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  patient:
+                    type: object
+                    properties:
+                      id: { type: string }
+                      name: { type: string }
+                      category: { type: string, enum: [student, employee] }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/portal/follow-ups:
+    get:
+      tags: [portal]
+      summary: Only this student's follow-ups
+      description: |
+        Scoped by the patient link on the session row, never by a request value, so the
+        endpoint cannot be asked for somebody else's care. Upcoming records first, then
+        the past. A projection of five fields: no staff notes, no contact numbers, no
+        event history. Read-only by design; a student cannot confirm or change anything.
+      responses:
+        '200':
+          description: The student's own follow-ups.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  patient:
+                    type: object
+                    properties:
+                      id: { type: string }
+                      name: { type: string }
+                      category: { type: string, enum: [student, employee] }
+                  followUps:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: integer }
+                        dueDate: { type: string, format: date }
+                        reason: { type: string }
+                        status: { type: string, enum: [scheduled, reminded, closed] }
+                        lastContactAt: { type: string, nullable: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /api/follow-ups:
     get:

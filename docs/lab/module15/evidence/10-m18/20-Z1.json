@@ -1,0 +1,17 @@
+{
+  "id": "Z1",
+  "label": "10-m18",
+  "topic": "authorization",
+  "title": "A nurse cannot close a follow-up",
+  "startedAt": "2026-12-02T05:45:33.170Z",
+  "expected": {
+    "status": 403,
+    "code": "FORBIDDEN_ROLE"
+  },
+  "actual": {
+    "status": 403,
+    "code": "FORBIDDEN_ROLE"
+  },
+  "pass": true,
+  "ms": 3
+}

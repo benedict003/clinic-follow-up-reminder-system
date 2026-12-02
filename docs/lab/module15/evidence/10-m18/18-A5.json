@@ -1,0 +1,15 @@
+{
+  "id": "A5",
+  "label": "10-m18",
+  "topic": "authentication",
+  "title": "A cross-site Origin is refused",
+  "startedAt": "2026-12-02T05:45:33.088Z",
+  "expected": {
+    "status": 403
+  },
+  "actual": {
+    "status": 403
+  },
+  "pass": true,
+  "ms": 3
+}

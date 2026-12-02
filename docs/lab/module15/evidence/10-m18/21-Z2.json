@@ -1,0 +1,15 @@
+{
+  "id": "Z2",
+  "label": "10-m18",
+  "topic": "authorization",
+  "title": "A nurse may still record a contact attempt",
+  "startedAt": "2026-12-02T05:45:33.230Z",
+  "expected": {
+    "status": 200
+  },
+  "actual": {
+    "status": 200
+  },
+  "pass": true,
+  "ms": 8
+}

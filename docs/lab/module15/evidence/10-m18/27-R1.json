@@ -1,0 +1,20 @@
+{
+  "id": "R1",
+  "label": "10-m18",
+  "topic": "reliability",
+  "title": "A 503 from the gateway is retried to the limit, then escalated",
+  "startedAt": "2026-12-02T05:45:33.335Z",
+  "expected": {
+    "status": "needs_human",
+    "attempts": 3,
+    "boundedByMaxAttempts": true
+  },
+  "actual": {
+    "status": "needs_human",
+    "attempts": 3,
+    "boundedByMaxAttempts": true
+  },
+  "pass": true,
+  "ms": 0,
+  "note": "job #2 correlation 531f0d9795dd24883b560dc5eec2d4ec"
+}
