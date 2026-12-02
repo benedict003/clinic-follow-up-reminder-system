@@ -200,6 +200,10 @@ async function main() {
 
   console.log('Module check');
   await tap('/^More$/', { wait: 1500 });
+  await shot('19-09-more.png', {
+    scenario: 'navigation', caption: 'More: clinic work, protected exchange and review, each carrying the module it belongs to',
+    expectText: 'CLINIC WORK',
+  });
   await tap('/Modules & system check/', { wait: 3500 });
   await tap('/^Run$/', { wait: 4000, optional: true });
   await shot('19-05-system-check.png', {

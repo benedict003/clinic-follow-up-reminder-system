@@ -213,3 +213,44 @@ class OpsCard extends StatelessWidget {
     );
   }
 }
+
+/// The module a screen belongs to, as a chip. Several screens are both a
+/// working surface and the evidence for a week, and saying which week keeps a
+/// reviewer from having to guess.
+class ModuleBadge extends StatelessWidget {
+  const ModuleBadge({super.key, required this.label});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(left: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: Palette.tealDeep,
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: Text(label,
+          style: const TextStyle(
+              color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w700, letterSpacing: 0.3)),
+    );
+  }
+}
+
+/// A titled group of destinations, so a long list reads as sections instead of a
+/// pile of tiles.
+class OpsGroupLabel extends StatelessWidget {
+  const OpsGroupLabel({super.key, required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
+      child: Text(text.toUpperCase(),
+          style: t.textTheme.labelSmall?.copyWith(
+              letterSpacing: 0.9, color: t.colorScheme.outline, fontWeight: FontWeight.w700)),
+    );
+  }
+}

@@ -22,6 +22,7 @@ import 'package:clinic_follow_up_reminder_system/screens/messages_screen.dart';
 import 'package:clinic_follow_up_reminder_system/screens/tasks_screen.dart';
 import 'package:clinic_follow_up_reminder_system/screens/system_screen.dart';
 import 'package:clinic_follow_up_reminder_system/screens/register_patient_sheet.dart';
+import 'package:clinic_follow_up_reminder_system/screens/widgets_placeholder.dart';
 import 'package:clinic_follow_up_reminder_system/screens/secure_exchange_screen.dart';
 import 'package:clinic_follow_up_reminder_system/screens/settings_screen.dart';
 import 'package:clinic_follow_up_reminder_system/theme/app_theme.dart';
@@ -102,6 +103,29 @@ void main() {
 
     testWidgets('register patient sheet lays out at ${size.width.toInt()}', (WidgetTester tester) async {
       await expectCleanBuild(tester, 'register patient', const Scaffold(body: RegisterPatientSheet()), size);
+    });
+
+    testWidgets('more lays out at ${size.width.toInt()}', (WidgetTester tester) async {
+      // No taps here: the tiles push named routes this bare app does not define,
+      // and the point of this test is the layout of the grouped list.
+      final List<String> errors = <String>[];
+      final void Function(FlutterErrorDetails)? previous = FlutterError.onError;
+      FlutterError.onError = (FlutterErrorDetails d) => errors.add(d.exceptionAsString());
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(body: MoreScreen(onSignOut: () {})),
+      ));
+      await tester.pump(const Duration(milliseconds: 200));
+
+      FlutterError.onError = previous;
+      expect(errors, isEmpty, reason: 'more at ${size.width.toInt()}x${size.height.toInt()}');
+      expect(find.text('M15'), findsOneWidget);
+      expect(find.text('M13'), findsOneWidget);
+      expect(find.text('Modules & system check'), findsOneWidget);
     });
 
     testWidgets('student portal lays out at ${size.width.toInt()}', (WidgetTester tester) async {

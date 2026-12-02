@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-02T07:27:04.855Z",
+  "capturedAt": "2026-12-02T07:35:52.529Z",
   "app": "http://localhost:3400/app/",
   "captures": [
     {
@@ -21,6 +21,11 @@
       "file": "19-04-tasks.png",
       "scenario": "M19 / stage 4",
       "caption": "the queue a person works: front desk and clinical, kept apart"
+    },
+    {
+      "file": "19-09-more.png",
+      "scenario": "navigation",
+      "caption": "More: clinic work, protected exchange and review, each carrying the module it belongs to"
     },
     {
       "file": "19-05-system-check.png",
