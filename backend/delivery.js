@@ -59,7 +59,10 @@ function cachePolicy(relPath) {
   if (relPath.startsWith('/assets/') || relPath.startsWith('/canvaskit/') || relPath.startsWith('/icons/')) {
     return 'public, max-age=31536000, immutable';
   }
-  return 'public, max-age=3600';
+  // main.dart.js is not hashed, so a rebuild reuses its name. An hour of freshness
+  // on it means a rebuilt console keeps showing the previous one in a browser that
+  // has visited before — which is exactly how a fixed screen looks broken.
+  return 'no-cache';
 }
 
 /** Encoded copies are cached by path+mtime+size, so a redeploy invalidates them. */

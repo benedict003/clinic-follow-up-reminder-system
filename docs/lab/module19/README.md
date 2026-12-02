@@ -1,0 +1,98 @@
+# Module 19 — Clinic operations
+
+Clinic Follow-Up Reminder System · `backend/`, `lib/`
+Branch `feature/clinic-ops`
+
+A follow-up register is not a clinic service until it can book a slot, remind someone
+before it, hear back, and put the exceptions in front of a person. This module adds that
+layer without touching what Modules 13–18 proved: `follow_ups`, the reminder queue, the
+sealed exchange and the student portal all keep working, and the module report in the app
+checks them live.
+
+## The four stages, and where each lives
+
+| Stage | What happens | Code | Proved by |
+| --- | --- | --- | --- |
+| 1. Capture | A booking is validated and linked to the patient, the provider, the channel and the time | `clinicops.createAppointment`, `schema-19.sql` | S1, S2 |
+| 2. Plan and dispatch | Windows are planned relative to the event, eligibility and dedup applied, approved copy rendered, messages sent, receipts recorded | `planFor`, `enqueueFor`, `dispatchDue`, `advanceReceipts`, `channels/index.js` | S3–S9 |
+| 3. Respond | A reply is parsed into an action and written back: confirm cancels the remaining nudges, cancel frees the slot and offers it to the waitlist | `parseReply`, `receiveInbound`, `applyReply`, `offerSlot` | S10–S13 |
+| 4. Route | Bounces, unconfirmed appointments and clinical replies become tasks in front of a person | `taskFor`, `escalateUnconfirmed`, `tasks` screens | S12, S14, S15 |
+
+## The rules that make it safe to run
+
+- **Minimisation and eligibility are decided before a send**, once, in `enqueueFor`: an
+  inactive appointment, an opted-out patient and a patient with no address on the chosen
+  channel all produce nothing, and the reason is returned rather than swallowed.
+- **Dedup is the database's job.** `dedup_key = sha256(appointment|template|window)` with a
+  unique index, so planning twice, a retry or two requests racing cannot send twice.
+- **Copy is merged, not hardcoded.** Five approved templates in `message_templates`, rendered
+  from the booking. The greeting uses the whole stored name because the register does not
+  store a given name and guessing produced "Hello One".
+- **A clinical reply is never triaged by the system.** `symptom` and `question` create a
+  nurse task carrying the patient's own words and the appointment context. Nothing is
+  advised, dismissed or auto-answered.
+- **A cancelled slot is offered, not silently freed.** The next waitlist entry for that
+  provider is marked notified and a front-desk task names them.
+
+## Endpoints
+
+| Method | Path | Who | What |
+| --- | --- | --- | --- |
+| GET | `/api/ops/overview` | staff | the counters the console opens on |
+| GET | `/api/ops/appointments?from&to&status&patient` | staff | the schedule |
+| POST | `/api/ops/appointments` | staff | book and plan |
+| GET | `/api/ops/appointments/:id` | staff | one appointment |
+| POST | `/api/ops/appointments/:id/cancel` | staff | cancel, release the slot, offer it |
+| POST | `/api/ops/appointments/:id/plan` | staff | re-plan the windows |
+| GET | `/api/ops/messages?status` | staff | the outbox with receipts |
+| GET | `/api/ops/replies` | staff | what patients sent back |
+| GET | `/api/ops/tasks?status&role` | staff | the queue a person works |
+| POST | `/api/ops/tasks/:id/resolve` | staff | close a task with a note |
+| POST | `/api/ops/waitlist` | staff | add someone to the waitlist |
+| POST | `/api/ops/inbound` | **the provider** | a reply; mounted above the staff gate |
+| POST | `/api/ops/_tick` | staff, dev only | run one dispatch pass now |
+| GET | `/api/system/modules` | staff | live verification of Modules 13–19 |
+
+## Running it
+
+```powershell
+cd backend
+node --env-file=.env scripts/migrate-19.js
+$env:LAB_PASSWORD = "lab-password-2026"; npm run seed
+npm start
+# http://localhost:3400/app/ → Today
+```
+
+The dispatcher runs inside the worker tick. In the lab the tick is two seconds, so a
+message planned for "now" goes out on the next pass and its receipt lands about 1.5 s
+later. `AUTO_QUEUE=false` stops the clinic tick with the follow-up sweep, which is what the
+test harnesses do to stay deterministic.
+
+## Evidence
+
+```powershell
+cd backend
+node --env-file=.env tests/m19-clinicops.js --label 01-ops
+# expected: 18/18 cases · capture, dispatch, reply, route
+```
+
+The run owns `clinic_followup_m19` and port 3419 and writes
+`docs/lab/module19/evidence/01-ops/clinicops.json`. The console's screens are in
+`docs/lab/module19/screens/`, retaken by `capture-screens.js`.
+
+## Channels are simulated, and say so
+
+`backend/channels/index.js` is the only place that knows how a message leaves. Today it is
+a stand-in that returns a provider id and a deterministic receipt — one message in twelve
+bounces, chosen by hash so a test can pick a patient and know the answer. A real
+deployment swaps that one file for Twilio, a messaging provider or SMTP; nothing else in
+the system changes. There is no credential anywhere in this module, and no message leaves
+the machine.
+
+## What this module does not do
+
+It does not talk to an EHR. It does not verify provider webhook signatures — the inbound
+route is loopback-only and is the first thing to put behind a shared secret before any real
+deployment. It does not offer a patient a self-service reschedule link, and it does not
+make the follow-up register and the appointment schedule one object; they are linked by
+`appointments.follow_up_id` only when a follow-up created the booking.

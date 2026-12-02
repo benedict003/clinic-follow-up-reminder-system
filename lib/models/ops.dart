@@ -1,0 +1,178 @@
+// lib/models/ops.dart
+//
+// The shapes the clinic console reads. Kept in one file because they are one
+// screen family: an appointment, the messages planned for it, the replies that
+// come back, and the tasks those replies turn into.
+class OpsOverview {
+  const OpsOverview({
+    required this.today, required this.unconfirmed, required this.confirmed,
+    required this.queued, required this.deliveredToday, required this.bounced,
+    required this.openTasks, required this.clinicalTasks, required this.unhandledReplies,
+  });
+
+  final int today, unconfirmed, confirmed, queued, deliveredToday, bounced;
+  final int openTasks, clinicalTasks, unhandledReplies;
+
+  factory OpsOverview.fromJson(Map<String, dynamic> j) => OpsOverview(
+    today: _i(j['today']), unconfirmed: _i(j['unconfirmed']), confirmed: _i(j['confirmed']),
+    queued: _i(j['queued']), deliveredToday: _i(j['deliveredToday']), bounced: _i(j['bounced']),
+    openTasks: _i(j['openTasks']), clinicalTasks: _i(j['clinicalTasks']),
+    unhandledReplies: _i(j['unhandledReplies']),
+  );
+}
+
+int _i(Object? v) => (v as num?)?.toInt() ?? 0;
+
+class Appointment {
+  const Appointment({
+    required this.id, required this.patientId, required this.patientName,
+    required this.kind, required this.startsAt, required this.provider,
+    required this.channel, required this.status, this.location,
+  });
+
+  final int id;
+  final String patientId, patientName, kind, startsAt, provider, channel, status;
+  final String? location;
+
+  bool get isOpen => status == 'booked' || status == 'confirmed';
+  bool get isConfirmed => status == 'confirmed';
+
+  factory Appointment.fromJson(Map<String, dynamic> j) => Appointment(
+    id: _i(j['id']),
+    patientId: '${j['patientId'] ?? ''}',
+    patientName: '${j['patientName'] ?? ''}',
+    kind: '${j['kind'] ?? 'visit'}',
+    startsAt: '${j['startsAt'] ?? ''}',
+    provider: '${j['provider'] ?? ''}',
+    channel: '${j['channel'] ?? 'sms'}',
+    status: '${j['status'] ?? 'booked'}',
+    location: j['location']?.toString(),
+  );
+}
+
+class OpsMessage {
+  const OpsMessage({
+    required this.id, required this.patientId, required this.patientName,
+    required this.channel, required this.templateKey, required this.windowKey,
+    required this.body, required this.status, required this.dueAt,
+    this.sentAt, this.deliveredAt, this.errorCode, this.providerMessageId,
+  });
+
+  final int id;
+  final String patientId, patientName, channel, templateKey, windowKey, body, status, dueAt;
+  final String? sentAt, deliveredAt, errorCode, providerMessageId;
+
+  factory OpsMessage.fromJson(Map<String, dynamic> j) => OpsMessage(
+    id: _i(j['id']),
+    patientId: '${j['patientId'] ?? ''}',
+    patientName: '${j['patientName'] ?? ''}',
+    channel: '${j['channel'] ?? 'sms'}',
+    templateKey: '${j['templateKey'] ?? ''}',
+    windowKey: '${j['windowKey'] ?? ''}',
+    body: '${j['body'] ?? ''}',
+    status: '${j['status'] ?? 'queued'}',
+    dueAt: '${j['dueAt'] ?? ''}',
+    sentAt: j['sentAt']?.toString(),
+    deliveredAt: j['deliveredAt']?.toString(),
+    errorCode: j['errorCode']?.toString(),
+    providerMessageId: j['providerMessageId']?.toString(),
+  );
+}
+
+class OpsReply {
+  const OpsReply({
+    required this.id, required this.patientId, required this.patientName,
+    required this.channel, required this.body, required this.action,
+    required this.handled, required this.createdAt,
+  });
+
+  final int id;
+  final String patientId, patientName, channel, body, action, createdAt;
+  final bool handled;
+
+  factory OpsReply.fromJson(Map<String, dynamic> j) => OpsReply(
+    id: _i(j['id']),
+    patientId: '${j['patientId'] ?? ''}',
+    patientName: '${j['patientName'] ?? 'Unknown sender'}',
+    channel: '${j['channel'] ?? 'sms'}',
+    body: '${j['body'] ?? ''}',
+    action: '${j['action'] ?? 'unknown'}',
+    handled: j['handled'] == true,
+    createdAt: '${j['createdAt'] ?? ''}',
+  );
+}
+
+class OpsTask {
+  const OpsTask({
+    required this.id, required this.kind, required this.role,
+    required this.title, required this.status, required this.createdAt,
+    this.detail, this.patientName, this.patientId, this.startsAt, this.provider,
+  });
+
+  final int id;
+  final String kind, role, title, status, createdAt;
+  final String? detail, patientName, patientId, startsAt, provider;
+
+  bool get isClinical => kind == 'clinical_handoff';
+
+  factory OpsTask.fromJson(Map<String, dynamic> j) => OpsTask(
+    id: _i(j['id']),
+    kind: '${j['kind'] ?? 'other'}',
+    role: '${j['role'] ?? 'front_desk'}',
+    title: '${j['title'] ?? ''}',
+    status: '${j['status'] ?? 'open'}',
+    createdAt: '${j['createdAt'] ?? ''}',
+    detail: j['detail']?.toString(),
+    patientName: j['patientName']?.toString(),
+    patientId: j['patientId']?.toString(),
+    startsAt: j['startsAt']?.toString(),
+    provider: j['provider']?.toString(),
+  );
+}
+
+// ── the module report ──────────────────────────────────────────────────────
+class ModuleCheck {
+  const ModuleCheck({required this.name, required this.ok, required this.detail, required this.declared});
+  final String name, detail;
+  final bool ok, declared;
+
+  factory ModuleCheck.fromJson(Map<String, dynamic> j) => ModuleCheck(
+    name: '${j['name'] ?? ''}',
+    ok: j['ok'] == true,
+    detail: '${j['detail'] ?? ''}',
+    declared: j['declared'] == true,
+  );
+}
+
+class ModuleStatus {
+  const ModuleStatus({required this.id, required this.title, required this.checks});
+  final int id;
+  final String title;
+  final List<ModuleCheck> checks;
+
+  int get passed => checks.where((c) => c.ok).length;
+  int get declared => checks.where((c) => c.declared).length;
+
+  factory ModuleStatus.fromJson(Map<String, dynamic> j) => ModuleStatus(
+    id: (j['id'] as num?)?.toInt() ?? 0,
+    title: '${j['title'] ?? ''}',
+    checks: ((j['checks'] as List?) ?? const [])
+        .map((e) => ModuleCheck.fromJson((e as Map).cast<String, dynamic>()))
+        .toList(growable: false),
+  );
+}
+
+class SystemReport {
+  const SystemReport({required this.modules, required this.totals, required this.generatedAt});
+  final List<ModuleStatus> modules;
+  final Map<String, int> totals;
+  final String generatedAt;
+
+  factory SystemReport.fromJson(Map<String, dynamic> j) => SystemReport(
+    modules: ((j['modules'] as List?) ?? const [])
+        .map((e) => ModuleStatus.fromJson((e as Map).cast<String, dynamic>()))
+        .toList(growable: false),
+    totals: ((j['totals'] as Map?) ?? const {}).map((k, v) => MapEntry('$k', (v as num?)?.toInt() ?? 0)),
+    generatedAt: '${j['generatedAt'] ?? ''}',
+  );
+}

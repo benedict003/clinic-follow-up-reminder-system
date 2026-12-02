@@ -1,0 +1,36 @@
+{
+  "capturedAt": "2026-12-02T06:47:53.024Z",
+  "app": "http://localhost:3400/app/",
+  "captures": [
+    {
+      "file": "19-01-today-1280.png",
+      "scenario": "M19 / stage 1-2",
+      "caption": "the console: today, what is confirmed, what the automation is doing"
+    },
+    {
+      "file": "19-02-messages.png",
+      "scenario": "M19 / stage 2",
+      "caption": "the outbox: what was queued, sent, delivered or bounced, with provider ids"
+    },
+    {
+      "file": "19-03-replies.png",
+      "scenario": "M19 / stage 3",
+      "caption": "what patients sent back, parsed into an action"
+    },
+    {
+      "file": "19-04-tasks.png",
+      "scenario": "M19 / stage 4",
+      "caption": "the queue a person works: front desk and clinical, kept apart"
+    },
+    {
+      "file": "19-05-system-check.png",
+      "scenario": "Modules 13-19",
+      "caption": "live verification of every module against the running server"
+    },
+    {
+      "file": "19-06-today-380.png",
+      "scenario": "M19 / responsive",
+      "caption": "the console at 380"
+    }
+  ]
+}

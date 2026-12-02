@@ -13,7 +13,9 @@
     "test:rollback": "node --env-file=.env tests/m16-rollback.js",
     "test:uat": "node --env-file=.env tests/m17-uat.js --label 09-review",
     "migrate:18": "node --env-file=.env scripts/migrate-18.js",
-    "test:demo": "node --env-file=.env tests/m18-demo.js --label 01-defense"
+    "test:demo": "node --env-file=.env tests/m18-demo.js --label 01-defense",
+    "migrate:19": "node --env-file=.env scripts/migrate-19.js",
+    "test:ops": "node --env-file=.env tests/m19-clinicops.js --label 01-ops"
   },
   "dependencies": {
     "express": "^5.1.0",

@@ -3,11 +3,9 @@
 // Fictional data for a working demonstration: staff, students, a roster worth
 // looking at, and a first board that is not empty.
 //
-// Module 18 changed two things here:
-//   1. A student is now a user, linked to the patient record they are.
-//   2. Follow-ups are seeded the first time, so `npm start` shows a clinic at
-//      work instead of an empty board. They are only inserted when the table is
-//      empty, so running the seed twice does not duplicate anybody's care.
+// Module 18 added the student role and a first board. Module 19 adds what the
+// clinic console needs: every patient reachable on a channel, so a reminder has
+// somewhere to go.
 import { pool } from '../db.js';
 import { passwordHash } from '../auth.js';
 
@@ -18,8 +16,8 @@ if (!PASSWORD || PASSWORD.length < 12) {
 }
 
 const users = [
-  { username: 'nurse1',   name: 'Nurse One',        role: 'nurse',   patientId: null },
-  { username: 'doctor1',  name: 'Doctor One',       role: 'doctor',  patientId: null },
+  { username: 'nurse1',   name: 'Nurse One',           role: 'nurse',   patientId: null },
+  { username: 'doctor1',  name: 'Doctor One',          role: 'doctor',  patientId: null },
   { username: 'student1', name: 'Fictional Student A', role: 'student', patientId: '2026-00001' },
   { username: 'student2', name: 'Fictional Student B', role: 'student', patientId: '2026-00002' },
 ];
@@ -47,7 +45,6 @@ const patients = [
   ['2026-00016', 'Fictional Student T', 'student'],
 ];
 
-// A first board: some late, some due today, some ahead. Fictional reasons only.
 const daysFromToday = (n) => {
   const d = new Date();
   d.setDate(d.getDate() + n);
@@ -77,14 +74,36 @@ for (const u of users) {
   console.log(`user ${u.username} (${u.role}${u.patientId ? `, patient ${u.patientId}` : ''}) ready`);
 }
 
+// Module 19 columns arrive with migration 19. The seed still works without them
+// and says so, because a seed that throws on a fresh clone is a support ticket.
+const [colRows] = await pool.query(
+  `SELECT COUNT(*) AS n FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'patients' AND COLUMN_NAME = 'preferred_channel'`
+);
+const clinicColumns = Number(colRows[0].n) > 0;
+
+let seq = 0;
 for (const [id, name, category] of patients) {
-  await pool.execute(
-    `INSERT INTO patients (id, name, category) VALUES (?,?,?)
-     ON DUPLICATE KEY UPDATE name=VALUES(name)`,
-    [id, name, category]
-  );
+  seq += 1;
+  const phone = `+63 900 300 ${String(seq).padStart(4, '0')}`;
+  const email = `${id.toLowerCase()}@example.test`;
+  if (clinicColumns) {
+    await pool.execute(
+      `INSERT INTO patients (id, name, category, contact_number, email, preferred_channel, opt_out)
+       VALUES (?,?,?,?,?,'sms',0)
+       ON DUPLICATE KEY UPDATE name=VALUES(name), contact_number=VALUES(contact_number),
+         email=VALUES(email)`,
+      [id, name, category, phone, email]
+    );
+  } else {
+    await pool.execute(
+      `INSERT INTO patients (id, name, category, contact_number) VALUES (?,?,?,?)
+       ON DUPLICATE KEY UPDATE name=VALUES(name), contact_number=VALUES(contact_number)`,
+      [id, name, category, phone]
+    );
+  }
 }
-console.log(`patients ready: ${patients.length}`);
+console.log(`patients ready: ${patients.length}${clinicColumns ? ', each with a number and a mailbox' : ' (run migrate:19 for channels and opt-out)'}`);
 
 const [[{ n }]] = await pool.query('SELECT COUNT(*) AS n FROM follow_ups');
 if (Number(n) > 0) {
