@@ -13,7 +13,7 @@
 // reports `ok: false` with the reason, never a silent pass. The one deliberate
 // exception is marked `declared`: the office acceptance in Module 17 is unsigned,
 // and a green tick over that would be a lie.
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { request as httpRequest } from 'node:http';
@@ -120,7 +120,9 @@ async function sharedProbes() {
     portalNoSession, opsNoSession, webhookBadBody, loginProbe, guestBook] = await Promise.all([
     httpProbe('GET', '/api/health'),
     httpProbe('GET', '/api/ready'),
-    httpProbe('GET', '/api/definitely-not-a-route'),
+    // Outside /api on purpose: a path under /api is answered by the auth gate with
+    // 401, which shares the error shape but is not the route that was being tested.
+    httpProbe('GET', '/__no_such_route'),
     httpProbe('GET', '/api/reminder-jobs'),
     httpProbe('GET', '/api/clinical/worklist'),
     httpProbe('GET', '/api/secure/keyinfo'),
@@ -204,7 +206,7 @@ function moduleDefs(s) {
           const ok = await tableExists('follow_up_events');
           return { ok, detail: ok ? 'follow_up_events present' : 'follow_up_events MISSING' };
         }),
-        check('one error shape for every failure', 'HTTP GET /api/definitely-not-a-route', async () => {
+        check('one error shape for every failure', 'HTTP GET /__no_such_route', async () => {
           const keys = Object.keys(s.unknown.json ?? {});
           const ok = Boolean(s.unknown.json) && ['error', 'code', 'requestId'].every((k) => keys.includes(k));
           return { ok, detail: `answered ${s.unknown.status} with ${keys.join(', ') || 'no body'}` };
@@ -259,6 +261,23 @@ function moduleDefs(s) {
         check('the UAT harness is present', 'file backend/tests/m17-uat.js', async () => ({
           ok: fileExists('backend/tests/m17-uat.js'), detail: 'backend/tests/m17-uat.js',
         })),
+        // The one probe that lists a directory rather than testing a known path:
+        // it reads the project folder and counts what is actually there.
+        check('every module folder is on disk', 'readdir docs/lab', async () => {
+          const base = join(repo, 'docs', 'lab');
+          const entries = readdirSync(base, { withFileTypes: true })
+            .filter((d) => d.isDirectory())
+            .map((d) => d.name)
+            .sort();
+          const modules = entries.filter((n) => /^module\d\d$/i.test(n));
+          const expected = ['module13', 'module14', 'module15', 'module16', 'module17', 'module18', 'module19'];
+          const missing = expected.filter((n) => !modules.map((m) => m.toLowerCase()).includes(n));
+          return {
+            ok: missing.length === 0,
+            detail: `${modules.length} listed: ${modules.join(', ')}`
+              + (missing.length ? ` · missing ${missing.join(', ')}` : ''),
+          };
+        }),
         check('office acceptance', 'no probe can manufacture a signature', async () => ({
           ok: false, detail: 'unsigned: the learner acted every role. Declared as a limitation, not a passing control.',
         }), { declared: true }),
