@@ -114,6 +114,19 @@ What this is: a real gate on the API, so nobody runs the check by accident. What
 boundary against a local administrator, who can edit the file. The probes are read-only, and
 the claim is "nobody runs it by accident", not "nobody can".
 
+## Proving the check is real
+
+A panel is entitled to ask whether these are real probes. `docs/tools/prove-system-check.js` answers it in about two minutes and leaves a dated record:
+
+```
+node --env-file=backend/.env docs/tools/prove-system-check.js
+```
+
+It counts literal verdicts in `backend/system.js` (there are none), runs Module 17 so the
+`readdir docs/lab` listing appears, then renames `backend/tests/m15-collection.js`, runs
+Module 15, shows the check go red, restores the file and shows it go green. The transcript
+lands in `docs/lab/module19/evidence/proof/proof-<timestamp>.md`.
+
 ## Channels are simulated, and say so
 
 `backend/channels/index.js` is the only place that knows how a message leaves. Today it is

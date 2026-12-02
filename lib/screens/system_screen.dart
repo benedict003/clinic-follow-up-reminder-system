@@ -286,6 +286,22 @@ class _SystemScreenState extends State<SystemScreen> {
                         'Generated ${formatWhen(r?.generatedAt)}',
                         style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.outline),
                       ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'To check that these probes are real, run this in front of anyone who doubts it:',
+                        style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.outline),
+                      ),
+                      const SizedBox(height: 4),
+                      const SelectableText(
+                        'node --env-file=backend/.env docs/tools/prove-system-check.js',
+                        style: TextStyle(fontFamily: 'monospace', fontSize: 11.5),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'It lists the module folders, hides a real file, shows the check go red, '
+                        'restores it, and writes a dated record to docs/lab/module19/evidence/proof/.',
+                        style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.outline),
+                      ),
                     ],
                   ),
                 ),
