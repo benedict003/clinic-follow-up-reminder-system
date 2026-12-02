@@ -18,10 +18,35 @@ Flutter Web on the front, everything on loopback with fictional data.
 | 15 | Integration testing and security hardening of everything above | `Module15/`, `docs/lab/module15/` | `module15` |
 | 16 | Performance, reliability and deployment evaluation: a measured workload, readiness vs liveness, compression, rollback rehearsal | `Module16/`, `docs/lab/module16/` | `module16` |
 | 17 | UAT, final technical evaluation, architecture recommendation and the handover pack | `Module17/`, `docs/lab/module17/` | `module17` |
+| 18 | Final review and defense: reminders that queue themselves, a read-only student portal, and a thirteen-act demonstration | `Module18/`, `docs/lab/module18/` | `module18` |
 
 Each module folder holds three documents: the report, the evidence portfolio and
 an operational manual. The working evidence (runs, captures, logs) lives under
 `docs/lab/moduleNN/evidence/`.
+
+### Module 18 at a glance
+
+| | Result |
+| --- | --- |
+| Demonstration acts | **13/13** — normal, refused, failed, recovered |
+| Automatic queueing | a due record was queued in **212 ms** with no human action |
+| Failure classes | `503` → 3 attempts then `needs_human`, one alert; `400` → one attempt |
+| Recovery | doctor retry with a reason → delivered, timeline keeps both halves |
+| Disclosure | sealed **and received by a running partner**, receipt recorded |
+| Row scoping | student sees their own record; the other student does not |
+| Defect found | a student session read the whole clinic board — a third role split "signed in" from "works here" |
+| Regression | Module 15 37/37, Module 17 8/8 and 30/30 operations, Flutter 22/22 |
+
+```powershell
+cd backend
+node --env-file=.env tests/m18-demo.js --label 01-defense
+# expected: 13/13 acts · normal, refused, failed, recovered
+```
+
+What it changed in the product: due follow-ups queue themselves (`AUTO_QUEUE`), and a
+student can read their own follow-ups at `/api/portal` and on one screen. Read
+`docs/lab/module18/DEFENSE.md` for why, and `REFLECTION.md` for what it must not be taken
+to mean.
 
 ### Module 17 at a glance
 
@@ -114,6 +139,7 @@ The sections below describe the Module 13 workflow that the later modules build 
 |---|---|
 | `nurse` | create follow-ups, queue reminders, view jobs and follow-ups |
 | `doctor` | everything a nurse can do, plus retry with a reason and acknowledge alerts |
+| `student` | read only their own follow-ups through the portal, and nothing else |
 
 The role gate is enforced server-side. The UI hides the controls as well, but hiding a button is not a control.
 
@@ -431,7 +457,7 @@ Same-origin release build (recommended, and the only configuration used for subm
 ```powershell
 cd "C:\Users\lliam\StudioProjects\clinic_follow_up_reminder_system"
 flutter analyze
-flutter build web --release 2>&1 |
+flutter build web --release --base-href=/app/ --no-web-resources-cdn 2>&1 |
   Tee-Object -FilePath docs\lab\module13\evidence\flutter-build.txt
 Copy-Item -Recurse -Force build\web\* backend\public\app\
 ```
@@ -456,10 +482,11 @@ its own database or a temporary directory.
 | Suite | Command | Cases |
 | --- | --- | --- |
 | Integration collection | `cd backend && node --env-file=.env tests/m15-collection.js --label 04-review` | 37 |
-| Flutter widget tests | `flutter test` | 20 |
+| Flutter widget tests | `flutter test` | 22 |
 | Performance + reliability | `cd backend && node --env-file=.env tests/m16-perf.js --phase full` | 5 journeys, 3 levels |
 | Rollback rehearsal | `cd backend && node --env-file=.env tests/m16-rollback.js` | backup / damage / restore / verify |
-| UAT + spec conformance | `cd backend && node --env-file=.env tests/m17-uat.js` | 8 scenarios, 28 operations |
+| UAT + spec conformance | `cd backend && node --env-file=.env tests/m17-uat.js` | 8 scenarios, 30 operations |
+| Final demonstration | `cd backend && node --env-file=.env tests/m18-demo.js` | 13 acts |
 
 The collection owns `clinic_followup_m15` and ports 3411/4799. It drops the database at
 the start of every run, so a run is always from the same starting state. Failure
