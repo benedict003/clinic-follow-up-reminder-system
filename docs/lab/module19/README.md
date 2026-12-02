@@ -73,7 +73,7 @@ test harnesses do to stay deterministic.
 ```powershell
 cd backend
 node --env-file=.env tests/m19-clinicops.js --label 01-ops
-# expected: 20/20 cases · capture, dispatch, reply, route
+# expected: 21/21 cases · capture, dispatch, reply, route
 ```
 
 The run owns `clinic_followup_m19` and port 3419 and writes
