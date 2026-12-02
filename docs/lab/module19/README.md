@@ -89,7 +89,7 @@ register that goes stale. A patient with no address can still be registered and 
 booking sheet says that no reminder will be queued until an address is added.
 
 **Modules & system check** is not a checklist. Each line is a probe that runs when the screen
-loads and reports what it observed — an  query, a live HTTP call to this
+loads and reports what it observed — an `information_schema` query, a live HTTP call to this
 server (an anonymous request must answer 401, an unknown route must answer the one error
 shape, the public webhook must answer 400 while the console answers 401), a process property
 (SIGTERM listeners, worker state), or a file on disk. Every check carries the probe that
