@@ -29,7 +29,7 @@ export const metrics = {
   // Latency buckets in ms; enough to see a distribution move without a library.
   buckets: [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000],
   bucketCounts: Object.create(null),
-  worker: { attempts: 0, failures: 0, lastAttemptAt: null },
+  worker: { attempts: 0, failures: 0, lastAttemptAt: null, autoQueued: 0 },
   dbErrors: 0,
 };
 

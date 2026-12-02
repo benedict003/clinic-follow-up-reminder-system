@@ -3,7 +3,7 @@ import express from 'express';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { cfg } from './config.js';
-import { attachSession, csrfProtection, originCheck, requireLogin } from './auth.js';
+import { attachSession, csrfProtection, originCheck, requireLogin, requireStaff } from './auth.js';
 import { routes, login } from './routes.js';
 import { startWorker, stopWorker, workerRunning } from './worker.js';
 import { attachObservability, installShutdown, recordRequest } from './observability.js';
@@ -89,7 +89,7 @@ app.use('/api', rateLimit({
 // PUBLIC liveness, readiness and metrics live in observability.js so the three
 // questions (alive / able to serve / how is it going) stay visibly separate.
 attachObservability(app, {
-  routeMounts: () => ({ secure: secureMounted, clinical: clinicalMounted }),
+  routeMounts: () => ({ secure: secureMounted, clinical: clinicalMounted, portal: portalMounted }),
   workerState: () => ({ running: workerRunning(), pollMs: cfg.pollMs }),
 });
 
@@ -101,6 +101,30 @@ app.post('/api/login', originCheck, loginLimiter, login);
 
 app.use('/api', requireLogin);
 app.use('/api', csrfProtection);
+
+// Module 18: the student portal sits here, above the staff gate, because it is the
+// one area a student is allowed to reach. Guarded import like the others, so a
+// portal problem cannot take the clinic down with it.
+let portalMounted = false;
+let portalError = null;
+try {
+  const { router: portal } = await import('./portal.js');
+  app.use('/api/portal', portal);
+  portalMounted = true;
+} catch (e) {
+  portalError = String(e?.message || e).slice(0, 200);
+  console.error(JSON.stringify({
+    ts: new Date().toISOString(), src: 'portal',
+    event: 'portal.mount_failed', message: portalError,
+  }));
+}
+
+// Everything mounted below this line is staff-only. It has to be explicit now that
+// a third role exists: the first run with a student account read the whole board
+// through /api/clinical/worklist, which every earlier module would have allowed
+// because every earlier module's only roles were nurse and doctor.
+app.use('/api', requireStaff);
+
 app.use('/api', routes);
 
 // Module 14 mounted after the shared guards and before the catch-all. The import
@@ -150,6 +174,10 @@ const server = app.listen(cfg.port, '127.0.0.1', () => {
   console.log(JSON.stringify({
     ts: new Date().toISOString(), src: 'server',
     event: 'clinical.mount_state', mounted: clinicalMounted, error: clinicalError,
+  }));
+  console.log(JSON.stringify({
+    ts: new Date().toISOString(), src: 'server',
+    event: 'portal.mount_state', mounted: portalMounted, error: portalError,
   }));
   startWorker();
 });
