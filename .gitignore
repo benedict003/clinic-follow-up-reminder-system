@@ -18,3 +18,16 @@ tls/
 .docx-build/
 .docx-evidence/
 .docx-manual/
+
+# curl scratch from the collection scripts: cookie jars and login bodies.
+# collect-m14.ps1 recreates these on every run; they must never be committed.
+backend/*.jar
+backend/_d.json
+backend/_n.json
+backend/d.json
+backend/j.json
+backend/l.json
+backend/n.json
+backend/q.json
+backend/r.json
+backend/.mode.json
