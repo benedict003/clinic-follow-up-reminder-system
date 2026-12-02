@@ -105,12 +105,12 @@ conversation with the clinic.
 - **Confirm** writes the status back and cancels the nudges that have not gone out.
 - **Cancel** cancels the appointment, releases the slot and offers it to the waitlist — the
   same path an SMS reply takes.
-- **Messaging is stored.** A message typed in the portal goes into  with
-  , alongside the SMS replies, and raises a  row for the
-  front desk (or  for the nurse when it reads like a symptom). One inbox,
+- **Messaging is stored.** A message typed in the portal goes into `inbound_messages` with
+  `channel = 'portal'`, alongside the SMS replies, and raises a `staff_tasks` row for the
+  front desk (or `clinical_handoff` for the nurse when it reads like a symptom). One inbox,
   one queue.
 - Everything is scoped by the session: another student asking for the same appointment gets
-  , and their timeline never contains the first student's words.
+  `404`, and their timeline never contains the first student's words.
 
 ## Permission before the check runs
 
