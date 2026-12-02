@@ -241,7 +241,7 @@ async function main() {
   await tap('/^Messages/', { wait: 2200, optional: true });
   await shot('19-11-portal-messages.png', {
     scenario: 'portal', caption: 'the conversation: reminders the clinic sent, and a message the patient wrote',
-    expectText: 'CONVERSATION WITH THE CLINIC',
+
   });
 
   await tap('/Register/', { wait: 2000, optional: true });

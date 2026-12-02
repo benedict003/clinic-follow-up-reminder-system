@@ -435,19 +435,22 @@ class _PortalScreenState extends State<PortalScreen> {
           ),
         ),
         const SizedBox(height: 10),
-        Row(children: <Widget>[
-          Expanded(
-            child: Text('Never used for emergencies.',
-                style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.outline)),
-          ),
-          FilledButton.icon(
+        // Not a Row: this theme gives FilledButton a minimum width of infinity, and
+        // a Row hands a non-flex child unbounded width — the label then squeezed to
+        // one character per line and the button left the screen.
+        Text('Never used for emergencies.',
+            style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.outline)),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
             onPressed: _sending ? null : _send,
             icon: _sending
                 ? const SizedBox(height: 14, width: 14, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.send, size: 18),
-            label: const Text('Send'),
+            label: const Text('Send to the clinic'),
           ),
-        ]),
+        ),
       ]),
     );
   }

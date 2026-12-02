@@ -140,12 +140,17 @@ if (Number(apptCols[0].n) > 0) {
       ['2026-00001', at(5, 9, 30), 'Dr. Cruz', 'Room 3', 'Follow-up on the sprained ankle'],
       ['2026-00002', at(12, 14, 0), 'Dr. Reyes', 'Room 1', 'Dressing change review'],
     ];
+    // Plan the reminders through the same code the API uses, so a seeded booking
+    // behaves like a real one: the portal then shows clinic messages, not only the
+    // patient's side of the conversation.
+    const { enqueueFor } = await import('../clinicops.js');
     for (const [patientId, startsAt, provider, location, note] of bookings) {
-      await pool.execute(
+      const [res] = await pool.execute(
         `INSERT INTO appointments (patient_id, kind, starts_at, provider, location, channel, status, created_at, updated_at)
          VALUES (?, 'visit', ?, ?, ?, 'sms', 'booked', ?, ?)`,
         [patientId, startsAt, provider, location, new Date().toISOString(), new Date().toISOString()]
       );
+      await enqueueFor(res.insertId, null);
     }
     console.log(`appointments ready: ${bookings.length} (one each for student1 and student2)`);
   } else {

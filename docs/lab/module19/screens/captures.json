@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-02T08:04:52.586Z",
+  "capturedAt": "2026-12-02T08:26:22.683Z",
   "app": "http://localhost:3400/app/",
   "captures": [
     {
@@ -53,9 +53,19 @@
       "caption": "the register: every patient with their channel and reachability, and a Register action"
     },
     {
+      "file": "19-11-portal-messages.png",
+      "scenario": "portal",
+      "caption": "the conversation: reminders the clinic sent, and a message the patient wrote"
+    },
+    {
       "file": "19-08-register-sheet.png",
       "scenario": "registration",
       "caption": "registering by hand: id, name, category, channel, number, mailbox, opt-out"
+    },
+    {
+      "file": "19-10-portal-care.png",
+      "scenario": "portal",
+      "caption": "what a patient sees: their next visit, a way to confirm it, and what is being followed up"
     }
   ]
 }
