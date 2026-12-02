@@ -1,0 +1,15 @@
+{
+  "id": "D2",
+  "label": "10-m18",
+  "topic": "duplicate",
+  "title": "Closing the same follow-up twice returns 409",
+  "startedAt": "2026-12-02T05:45:33.323Z",
+  "expected": {
+    "status": 409
+  },
+  "actual": {
+    "status": 409
+  },
+  "pass": true,
+  "ms": 5
+}

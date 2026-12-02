@@ -1,0 +1,16 @@
+{
+  "id": "R3",
+  "label": "10-m18",
+  "topic": "reliability",
+  "title": "The same path succeeds once the gateway recovers",
+  "startedAt": "2026-12-02T05:45:38.348Z",
+  "expected": {
+    "status": "succeeded"
+  },
+  "actual": {
+    "status": "succeeded"
+  },
+  "pass": true,
+  "ms": 0,
+  "note": "job #4"
+}

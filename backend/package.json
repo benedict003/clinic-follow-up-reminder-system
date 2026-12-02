@@ -11,7 +11,9 @@
     "test:api": "node --env-file=.env tests/m15-collection.js --label 09-review",
     "test:perf": "node --env-file=.env tests/m16-perf.js --phase full --label 09-review",
     "test:rollback": "node --env-file=.env tests/m16-rollback.js",
-    "test:uat": "node --env-file=.env tests/m17-uat.js --label 09-review"
+    "test:uat": "node --env-file=.env tests/m17-uat.js --label 09-review",
+    "migrate:18": "node --env-file=.env scripts/migrate-18.js",
+    "test:demo": "node --env-file=.env tests/m18-demo.js --label 01-defense"
   },
   "dependencies": {
     "express": "^5.1.0",

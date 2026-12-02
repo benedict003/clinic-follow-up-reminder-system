@@ -1,0 +1,26 @@
+Module 18 final demonstration · 01-defense
+node v26.13.1 · win32 · database clinic_followup_m18
+
+prepared: 3 patients, 5 accounts, 2 future-dated records; evidence → C:\Users\benedict\StudioProjects\clinic-follow-up-reminder-system\docs\lab\module18\evidence\01-defense
+partner receiver listening on 4444
+API listening on 3418 with AUTO_QUEUE=true
+
+PASS  M18-1 Liveness, readiness and metrics answer separately  (16 ms)
+PASS  M18-2 Sign in works and a write without the CSRF token is refused  (0 ms)
+PASS  M18-3 The board names who is late and who is due today  (16 ms)
+PASS  M18-4 A follow-up is created; an invalid date is refused before it reaches the database  (9 ms)
+PASS  M18-5 The reminder queues itself, and asking again returns the same job  (215 ms)
+PASS  M18-6 The reminder is delivered and the attempt is recorded  (640 ms)
+PASS  M18-7 The call is recorded, with who recorded it  (16 ms)
+PASS  M18-8 Closing is refused to a nurse and allowed to a doctor  (15 ms)
+PASS  M18-9 A minimised record is sealed and received by the partner  (59 ms)
+PASS  M18-10a A transient failure stops at the budget, with one alert  (1301 ms)
+PASS  M18-10b A permanent rejection escalates on the first attempt  (217 ms)
+PASS  M18-11 A doctor retries with a reason and the reminder is delivered; the board still answers  (234 ms)
+PASS  M18-12 A student sees only their own follow-ups, and neither role crosses over  (6 ms)
+
+13/13 acts · normal, refused, failed, recovered
+
+Reproduce:
+  cd backend
+  node --env-file=.env tests/m18-demo.js --label 01-defense

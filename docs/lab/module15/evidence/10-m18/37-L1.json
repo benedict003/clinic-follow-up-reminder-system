@@ -1,0 +1,23 @@
+{
+  "id": "L1",
+  "label": "10-m18",
+  "topic": "hardening",
+  "title": "Logs contain no password, token or key material",
+  "startedAt": "2026-12-02T05:45:39.581Z",
+  "expected": {
+    "passwordPresent": false,
+    "csrfPresent": false,
+    "privateKeyPresent": false,
+    "hasCorrelationIds": true
+  },
+  "actual": {
+    "passwordPresent": false,
+    "csrfPresent": false,
+    "privateKeyPresent": false,
+    "hasCorrelationIds": true,
+    "requestIdLines": 126,
+    "logLines": 163
+  },
+  "pass": true,
+  "ms": 0
+}

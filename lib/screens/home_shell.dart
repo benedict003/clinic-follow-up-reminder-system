@@ -6,6 +6,7 @@ import '../app_routes.dart';
 import 'follow_ups_screen.dart';
 import 'home_screen.dart';
 import 'patients_screen.dart';
+import 'portal_screen.dart';
 import 'reminders_screen.dart';
 import 'widgets_placeholder.dart' show MoreScreen;
 
@@ -38,6 +39,12 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
+    // A student gets one page and a way out. The four staff tabs would be a lie
+    // as well as a dead end: the server refuses every one of them.
+    if (ClinicApi.instance.role == 'student') {
+      return PortalScreen(onSignOut: widget.onSignOut);
+    }
+
     final List<String> titles = <String>[
       'Overview',
       'Follow-ups',

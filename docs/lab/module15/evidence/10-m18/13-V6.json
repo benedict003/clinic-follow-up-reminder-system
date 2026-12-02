@@ -1,0 +1,15 @@
+{
+  "id": "V6",
+  "label": "10-m18",
+  "topic": "invalid",
+  "title": "Closing as lost-to-follow-up requires a note",
+  "startedAt": "2026-12-02T05:45:33.058Z",
+  "expected": {
+    "status": 400
+  },
+  "actual": {
+    "status": 400
+  },
+  "pass": true,
+  "ms": 6
+}

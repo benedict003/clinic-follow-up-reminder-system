@@ -16,6 +16,7 @@ import 'package:clinic_follow_up_reminder_system/screens/home_shell.dart';
 import 'package:clinic_follow_up_reminder_system/screens/follow_up_detail_screen.dart';
 import 'package:clinic_follow_up_reminder_system/screens/login_screen.dart';
 import 'package:clinic_follow_up_reminder_system/screens/patients_screen.dart';
+import 'package:clinic_follow_up_reminder_system/screens/portal_screen.dart';
 import 'package:clinic_follow_up_reminder_system/screens/secure_exchange_screen.dart';
 import 'package:clinic_follow_up_reminder_system/screens/settings_screen.dart';
 import 'package:clinic_follow_up_reminder_system/theme/app_theme.dart';
@@ -75,6 +76,10 @@ void main() {
 
     testWidgets('follow-up record lays out at ${size.width.toInt()}', (WidgetTester tester) async {
       await expectCleanBuild(tester, 'follow-up detail', const FollowUpDetailScreen(followUpId: 1), size);
+    });
+
+    testWidgets('student portal lays out at ${size.width.toInt()}', (WidgetTester tester) async {
+      await expectCleanBuild(tester, 'student portal', PortalScreen(onSignOut: () {}), size);
     });
 
     testWidgets('patient register lays out at ${size.width.toInt()}', (WidgetTester tester) async {

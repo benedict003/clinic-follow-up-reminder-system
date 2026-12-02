@@ -1,0 +1,17 @@
+{
+  "id": "A1",
+  "label": "10-m18",
+  "topic": "authentication",
+  "title": "No session is refused on a protected route",
+  "startedAt": "2026-12-02T05:45:33.066Z",
+  "expected": {
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  "actual": {
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  "pass": true,
+  "ms": 2
+}

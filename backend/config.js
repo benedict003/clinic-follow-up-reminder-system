@@ -20,6 +20,12 @@ export const cfg = Object.freeze({
   maxBackoffMs: num(process.env.INTEGRATION_MAX_BACKOFF_MS, 4000, 500, 120000),
   stuckAfterMs: num(process.env.INTEGRATION_STUCK_MS, 60000, 5000, 600000),
   devCors: process.env.DEV_CORS === 'true',
+  // Module 18: a clinic reminds because a date arrived, not because a nurse
+  // pressed a button. A follow-up that is due and still scheduled is queued by
+  // the worker itself; the batch bounds one sweep so a thousand records coming
+  // due after a holiday cannot flood the queue or the partner in one tick.
+  autoQueue: process.env.AUTO_QUEUE !== 'false',
+  autoQueueBatch: num(process.env.AUTO_QUEUE_BATCH, 25, 1, 200),
   // Rate limits are deployment settings. Measured in Module 16: keyed by address,
   // a clinic behind one NAT shares a single budget between every workstation, so
   // the per-user limit is the one that shapes normal use and the address limit is

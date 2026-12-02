@@ -1,0 +1,53 @@
+{
+  "capturedAt": "2026-12-02T05:56:07.699Z",
+  "app": "http://localhost:3400/app/",
+  "database": "clinic_followup_m18",
+  "note": "One capture per act that has a distinct screen. Acts 1, 2, 4, 6, 7, 11 are API-level decisions; their evidence is demo.json.",
+  "captures": [
+    {
+      "file": "18-01-board-1280.png",
+      "scenario": "M18-3",
+      "caption": "the worklist a clinician lands on, naming who is late and who is due"
+    },
+    {
+      "file": "18-02-reminders.png",
+      "scenario": "M18-5",
+      "caption": "the queue after the run: reminders the clinic queued itself, with attempt counts"
+    },
+    {
+      "file": "18-03-recovered.png",
+      "scenario": "M18-11",
+      "caption": "the recovered job: four attempts across two halves, the last one delivered"
+    },
+    {
+      "file": "18-04-permanent-failure.png",
+      "scenario": "M18-10b",
+      "caption": "a permanent rejection: one attempt, one alert, and the reason in words an operator can act on"
+    },
+    {
+      "file": "18-05-disclosure.png",
+      "scenario": "M18-9",
+      "caption": "the disclosure screen: the withheld fields and the key fingerprints this process holds"
+    },
+    {
+      "file": "18-06-nurse-boundary.png",
+      "scenario": "M18-8",
+      "caption": "the nurse view of the same job: the retry control is absent and says why"
+    },
+    {
+      "file": "18-07-portal-1280.png",
+      "scenario": "M18-12",
+      "caption": "the student portal: their own follow-ups and nothing else"
+    },
+    {
+      "file": "18-08-portal-380.png",
+      "scenario": "M18-12",
+      "caption": "the same student view at 380"
+    },
+    {
+      "file": "18-09-board-380.png",
+      "scenario": "M18-3",
+      "caption": "the board at 380: the narrow-width check the brief asks for"
+    }
+  ]
+}

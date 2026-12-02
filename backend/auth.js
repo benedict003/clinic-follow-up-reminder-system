@@ -35,7 +35,7 @@ export async function attachSession(req, _res, next) {
   req.session = null;
   if (m) {
     const [rows] = await pool.execute(
-      `SELECT s.token_hash, s.csrf_token, u.id, u.username, u.name, u.role
+      `SELECT s.token_hash, s.csrf_token, u.id, u.username, u.name, u.role, u.patient_id
          FROM sessions s JOIN users u ON u.id = s.user_id
         WHERE s.token_hash = ? AND s.expires_at > ? AND u.active = 1`,
       [hash(m[1]), Date.now()]
@@ -44,7 +44,10 @@ export async function attachSession(req, _res, next) {
       req.session = {
         tokenHash: rows[0].token_hash,
         csrfToken: rows[0].csrf_token,
-        user: { id: rows[0].id, username: rows[0].username, name: rows[0].name, role: rows[0].role },
+        user: {
+          id: rows[0].id, username: rows[0].username, name: rows[0].name,
+          role: rows[0].role, patientId: rows[0].patient_id ?? null,
+        },
       };
     }
   }
@@ -110,6 +113,27 @@ export function csrfProtection(req, _res, next) {
     e.status = 403; e.apiCode = 'CSRF_INVALID'; return next(e);
   }
   next();
+}
+
+/**
+ * A student must not reach the staff areas.
+ *
+ * Before Module 18 this guard did not exist because `role` could only be nurse or
+ * doctor, so "signed in" and "works here" were the same question. Adding a third
+ * role separated them, and the first run with a student account read the whole
+ * clinic board through /api/clinical/worklist — a 200 that no earlier suite could
+ * have caught, because no earlier suite had a student.
+ *
+ * Session and sign-out are exempt: a student has to be able to ask who they are
+ * and to leave.
+ */
+export function requireStaff(req, _res, next) {
+  const role = req.session?.user?.role;
+  if (role === 'nurse' || role === 'doctor') return next();
+  if (req.path === '/session' || req.path === '/logout') return next();
+  const e = new Error('This area is for clinic staff.');
+  e.status = 403; e.apiCode = 'FORBIDDEN_ROLE';
+  return next(e);
 }
 
 /**

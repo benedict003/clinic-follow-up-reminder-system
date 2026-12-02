@@ -1,8 +1,10 @@
 import { cfg, assertLocalEndpoint } from './config.js';
+import { metrics } from './observability.js';
 import {
   JOB, OUTCOME, alreadyDelivered, backoffMs, claimNextJob, classify,
-  commitOutcome, inspectQueuedRecord, reclaimStuckJobs,
+  commitOutcome, enqueue, inspectQueuedRecord, reclaimStuckJobs,
 } from './service.js';
+import { pool } from './db.js';
 
 let timer = null, busy = false, started = false;
 
@@ -114,10 +116,51 @@ async function runAttempt(job) {
   log('job.escalated', { jobId: job.id, correlationId, reason: 'permanent' });
 }
 
+async function sweepDueFollowUps() {
+  if (!cfg.autoQueue) return 0;
+  // The idempotency key is sha256(follow_up | follow_up_id | version), so the
+  // "already has a job" test is the same pair of columns, expressed as a join.
+  // A needs_human job still owns its key, which is why a failed reminder is not
+  // re-queued every two seconds; a reschedule bumps the version and earns a new
+  // key, which is exactly when it should be sent again.
+  const [rows] = await pool.execute(
+    `SELECT f.id
+       FROM follow_ups f
+       JOIN patients p ON p.id = f.patient_id
+       LEFT JOIN reminder_jobs j
+         ON j.follow_up_id = f.id AND j.follow_up_version = f.version
+      WHERE f.status = 'scheduled'
+        AND f.due_date <= CURDATE()
+        AND p.archived = 0
+        AND j.id IS NULL
+      ORDER BY f.due_date ASC, f.id ASC
+      LIMIT ${cfg.autoQueueBatch}`
+  );
+  if (!rows.length) return 0;
+
+  const queued = [];
+  for (const row of rows) {
+    try {
+      const out = await enqueue({ followUpId: Number(row.id) }, { id: null, role: 'system' });
+      if (out.created) queued.push(out.job.id);
+    } catch (e) {
+      // One follow-up that cannot be queued must not stop the others, and must
+      // not stop delivery of the jobs already in the queue.
+      log('worker.auto_queue_skipped', { followUpId: row.id, message: String(e?.message || e).slice(0, 160) });
+    }
+  }
+  if (queued.length) {
+    metrics.worker.autoQueued += queued.length;
+    log('worker.auto_queued', { count: queued.length, jobIds: queued, batch: cfg.autoQueueBatch });
+  }
+  return queued.length;
+}
+
 async function tick() {
   if (busy) return;
   busy = true;
   try {
+    await sweepDueFollowUps();
     const job = await claimNextJob();
     if (job) await runAttempt(job);
   } catch (e) {
@@ -136,7 +179,8 @@ export async function startWorker() {
   timer = setInterval(tick, cfg.pollMs);
   if (timer.unref) timer.unref();
   log('worker.started', { pollMs: cfg.pollMs, maxAttempts: cfg.maxAttempts,
-    timeoutMs: cfg.timeoutMs, endpoint: cfg.endpoint });
+    timeoutMs: cfg.timeoutMs, endpoint: cfg.endpoint,
+    autoQueue: cfg.autoQueue, autoQueueBatch: cfg.autoQueueBatch });
 }
 
 export function stopWorker() { if (timer) clearInterval(timer); timer = null; started = false; }
