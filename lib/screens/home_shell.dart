@@ -1,13 +1,20 @@
 // lib/screens/home_shell.dart
+//
+// The staff console. Five destinations, in the order a clinic works: today's
+// appointments, the follow-up register behind them, the messages that went out
+// and came back, the tasks those replies created, and everything else.
+//
+// A student never sees this shell: they get their own page, and the server
+// refuses every route behind these tabs.
 import 'package:flutter/material.dart';
 
 import '../api/clinic_api.dart';
 import '../app_routes.dart';
+import 'clinic_today_screen.dart';
 import 'follow_ups_screen.dart';
-import 'home_screen.dart';
-import 'patients_screen.dart';
+import 'messages_screen.dart';
 import 'portal_screen.dart';
-import 'reminders_screen.dart';
+import 'tasks_screen.dart';
 import 'widgets_placeholder.dart' show MoreScreen;
 
 class HomeShell extends StatefulWidget {
@@ -20,15 +27,15 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
 
-  /// Set when the worklist sends the user to a specific filter. FollowUpsScreen
-  /// applies it in didUpdateWidget, so tapping "Overdue" twice still works.
+  /// Set when something sends the user to a specific filter. FollowUpsScreen
+  /// applies it in didUpdateWidget, so tapping the same scope twice still works.
   String? _followUpScope;
   int _scopeSeq = 0;
 
   void _openFollowUps(String scope) {
     setState(() {
       _followUpScope = scope;
-      _scopeSeq++; // a new value even for the same scope, so it re-applies
+      _scopeSeq++;
       _index = 1;
     });
   }
@@ -39,32 +46,28 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    // A student gets one page and a way out. The four staff tabs would be a lie
-    // as well as a dead end: the server refuses every one of them.
+    // A student gets one page and a way out. The staff tabs would be a lie as
+    // well as a dead end: the server refuses every one of them.
     if (ClinicApi.instance.role == 'student') {
       return PortalScreen(onSignOut: widget.onSignOut);
     }
 
     final List<String> titles = <String>[
-      'Overview',
+      'Today',
       'Follow-ups',
-      'Reminders',
-      'Patients',
+      'Messages',
+      'Tasks',
       'More',
     ];
     final List<Widget> screens = <Widget>[
-      HomeScreen(
-        onOpenTab: (int i) => setState(() => _index = i),
-        onOpenFollowUps: _openFollowUps,
-        onOpenFollowUp: _openFollowUp,
-      ),
+      const ClinicTodayScreen(),
       FollowUpsScreen(
         key: ValueKey<int>(_scopeSeq),
         initialScope: _followUpScope,
       ),
-      const RemindersScreen(),
-      const PatientsScreen(),
-      MoreScreen(onSignOut: widget.onSignOut),
+      const MessagesScreen(),
+      const TasksScreen(),
+      MoreScreen(onSignOut: widget.onSignOut, onOpenFollowUps: _openFollowUps, onOpenFollowUp: _openFollowUp),
     ];
     final int safe = _index.clamp(0, screens.length - 1);
 
@@ -88,10 +91,10 @@ class _HomeShellState extends State<HomeShell> {
         selectedIndex: safe,
         onDestinationSelected: (int i) => setState(() => _index = i),
         destinations: const <NavigationDestination>[
-          NavigationDestination(icon: Icon(Icons.dashboard_outlined), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.event_repeat), label: 'Follow-ups'),
-          NavigationDestination(icon: Icon(Icons.notifications_outlined), label: 'Reminders'),
-          NavigationDestination(icon: Icon(Icons.people_outline), label: 'Patients'),
+          NavigationDestination(icon: Icon(Icons.today_outlined), selectedIcon: Icon(Icons.today), label: 'Today'),
+          NavigationDestination(icon: Icon(Icons.event_note_outlined), selectedIcon: Icon(Icons.event_note), label: 'Follow-ups'),
+          NavigationDestination(icon: Icon(Icons.chat_bubble_outline), selectedIcon: Icon(Icons.chat_bubble), label: 'Messages'),
+          NavigationDestination(icon: Icon(Icons.task_alt_outlined), selectedIcon: Icon(Icons.task_alt), label: 'Tasks'),
           NavigationDestination(icon: Icon(Icons.more_horiz), label: 'More'),
         ],
       ),

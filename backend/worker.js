@@ -5,6 +5,7 @@ import {
   commitOutcome, enqueue, inspectQueuedRecord, reclaimStuckJobs,
 } from './service.js';
 import { pool } from './db.js';
+import { tickClinic } from './clinicops.js';
 
 let timer = null, busy = false, started = false;
 
@@ -163,6 +164,9 @@ async function tick() {
     await sweepDueFollowUps();
     const job = await claimNextJob();
     if (job) await runAttempt(job);
+    // Clinic operations: send what is due, advance provider receipts, and raise a
+    // task for anything that stayed unconfirmed past the threshold.
+    if (cfg.autoQueue) await tickClinic();
   } catch (e) {
     log('worker.error', { message: String(e?.message || e).slice(0, 200) });
   } finally { busy = false; }

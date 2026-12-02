@@ -17,6 +17,10 @@ import 'package:clinic_follow_up_reminder_system/screens/follow_up_detail_screen
 import 'package:clinic_follow_up_reminder_system/screens/login_screen.dart';
 import 'package:clinic_follow_up_reminder_system/screens/patients_screen.dart';
 import 'package:clinic_follow_up_reminder_system/screens/portal_screen.dart';
+import 'package:clinic_follow_up_reminder_system/screens/clinic_today_screen.dart';
+import 'package:clinic_follow_up_reminder_system/screens/messages_screen.dart';
+import 'package:clinic_follow_up_reminder_system/screens/tasks_screen.dart';
+import 'package:clinic_follow_up_reminder_system/screens/system_screen.dart';
 import 'package:clinic_follow_up_reminder_system/screens/secure_exchange_screen.dart';
 import 'package:clinic_follow_up_reminder_system/screens/settings_screen.dart';
 import 'package:clinic_follow_up_reminder_system/theme/app_theme.dart';
@@ -76,6 +80,22 @@ void main() {
 
     testWidgets('follow-up record lays out at ${size.width.toInt()}', (WidgetTester tester) async {
       await expectCleanBuild(tester, 'follow-up detail', const FollowUpDetailScreen(followUpId: 1), size);
+    });
+
+    testWidgets('clinic today lays out at ${size.width.toInt()}', (WidgetTester tester) async {
+      await expectCleanBuild(tester, 'clinic today', const ClinicTodayScreen(), size);
+    });
+
+    testWidgets('messages lays out at ${size.width.toInt()}', (WidgetTester tester) async {
+      await expectCleanBuild(tester, 'messages', const MessagesScreen(), size);
+    });
+
+    testWidgets('tasks lays out at ${size.width.toInt()}', (WidgetTester tester) async {
+      await expectCleanBuild(tester, 'tasks', const TasksScreen(), size);
+    });
+
+    testWidgets('system check lays out at ${size.width.toInt()}', (WidgetTester tester) async {
+      await expectCleanBuild(tester, 'system check', const SystemScreen(), size);
     });
 
     testWidgets('student portal lays out at ${size.width.toInt()}', (WidgetTester tester) async {

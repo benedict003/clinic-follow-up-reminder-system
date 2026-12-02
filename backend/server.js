@@ -89,7 +89,7 @@ app.use('/api', rateLimit({
 // PUBLIC liveness, readiness and metrics live in observability.js so the three
 // questions (alive / able to serve / how is it going) stay visibly separate.
 attachObservability(app, {
-  routeMounts: () => ({ secure: secureMounted, clinical: clinicalMounted, portal: portalMounted }),
+  routeMounts: () => ({ secure: secureMounted, clinical: clinicalMounted, portal: portalMounted, ops: opsMounted }),
   workerState: () => ({ running: workerRunning(), pollMs: cfg.pollMs }),
 });
 
@@ -98,6 +98,20 @@ attachObservability(app, {
 // without letting one noisy client lock out a shared clinic address.
 const loginLimiter = rateLimit({ name: 'login-username', windowMs: 60_000, max: cfg.rateLimit.loginPerMinute, key: 'username' });
 app.post('/api/login', originCheck, loginLimiter, login);
+
+// Module 19: the provider's webhook. A patient's reply is not a staff action, so it
+// sits above the gate; it is exported separately from the console for that reason.
+let opsPublicMounted = false;
+try {
+  const { publicRouter } = await import('./clinicops-routes.js');
+  app.use('/api/ops', publicRouter);
+  opsPublicMounted = true;
+} catch (e) {
+  console.error(JSON.stringify({
+    ts: new Date().toISOString(), src: 'ops', event: 'ops.webhook_mount_failed',
+    message: String(e?.message || e).slice(0, 200),
+  }));
+}
 
 app.use('/api', requireLogin);
 app.use('/api', csrfProtection);
@@ -118,6 +132,7 @@ try {
     event: 'portal.mount_failed', message: portalError,
   }));
 }
+
 
 // Everything mounted below this line is staff-only. It has to be explicit now that
 // a third role exists: the first run with a student account read the whole board
@@ -160,6 +175,26 @@ try {
   }));
 }
 
+// Module 19: the clinic console. Staff-only, mounted after the gate like the rest.
+let opsMounted = false;
+let systemMounted = false;
+try {
+  const { router: ops } = await import('./clinicops-routes.js');
+  app.use('/api/ops', ops);
+  opsMounted = true;
+} catch (e) {
+  console.error(JSON.stringify({ ts: new Date().toISOString(), src: 'ops', event: 'ops.mount_failed', message: String(e?.message || e).slice(0, 200) }));
+}
+try {
+  const { moduleReport } = await import('./system.js');
+  app.get('/api/system/modules', async (_req, res, next) => {
+    try { res.json(await moduleReport()); } catch (e) { next(e); }
+  });
+  systemMounted = true;
+} catch (e) {
+  console.error(JSON.stringify({ ts: new Date().toISOString(), src: 'system', event: 'system.mount_failed', message: String(e?.message || e).slice(0, 200) }));
+}
+
 // Unknown paths go through the same error contract as everything else, so a
 // client never has to parse two different error shapes.
 app.use(notFoundHandler);
@@ -178,6 +213,10 @@ const server = app.listen(cfg.port, '127.0.0.1', () => {
   console.log(JSON.stringify({
     ts: new Date().toISOString(), src: 'server',
     event: 'portal.mount_state', mounted: portalMounted, error: portalError,
+  }));
+  console.log(JSON.stringify({
+    ts: new Date().toISOString(), src: 'server',
+    event: 'ops.mount_state', webhook: opsPublicMounted, console: opsMounted, system: systemMounted,
   }));
   startWorker();
 });

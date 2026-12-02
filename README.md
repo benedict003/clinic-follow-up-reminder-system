@@ -19,6 +19,21 @@ Flutter Web on the front, everything on loopback with fictional data.
 | 16 | Performance, reliability and deployment evaluation: a measured workload, readiness vs liveness, compression, rollback rehearsal | `Module16/`, `docs/lab/module16/` | `module16` |
 | 17 | UAT, final technical evaluation, architecture recommendation and the handover pack | `Module17/`, `docs/lab/module17/` | `module17` |
 | 18 | Final review and defense: reminders that queue themselves, a read-only student portal, and a thirteen-act demonstration | `Module18/`, `docs/lab/module18/` | `module18` |
+| 19 | Clinic operations: book, remind, reply and route — appointments, channels, templates, inbound replies, waitlist, staff tasks | `docs/lab/module19/` | — |
+
+### Clinic console (Module 19)
+
+The staff app is now a working console: today's appointments, the outbox with delivery
+receipts, the replies patients send back, and the task queue those replies create. Settings
+→ **Modules & system check** verifies Modules 13–19 live against the running server.
+
+```powershell
+cd backend
+node --env-file=.env scripts/migrate-19.js
+$env:LAB_PASSWORD = "lab-password-2026"; npm run seed
+npm start
+# http://localhost:3400/app/
+```
 
 ### Where everything is
 
