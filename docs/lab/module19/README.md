@@ -96,6 +96,25 @@ shape, the public webhook must answer 400 while the console answers 401), a proc
 produced it, so a reviewer can repeat any line by hand. The single non-probe check is the
 unsigned office acceptance, and it is marked *declared* rather than passed.
 
+## Permission before the check runs
+
+The system check reads table names, file names, process state and calls this server, so it
+asks first. Nothing under  runs until a named person allows it, and the
+allowance expires after ten minutes:
+
+- **In the console.** Opening Modules & system check shows the prompt: what the probes read,
+  what they never read, how long it lasts, and how to withdraw it. Allow answers 201 and the
+  screen loads; Without it the API answers  and runs nothing.
+- **From Windows.** Windows PowerShell 5.1
+Copyright (C) Microsoft Corporation. All rights reserved.
+  shows a real Windows dialog on the machine hosting the server — a web page cannot raise one
+  — then writes , which the API accepts for the same ten minutes.
+   withdraws it.
+
+What this is: a real gate on the API, so nobody runs the check by accident. What it is not: a
+boundary against a local administrator, who can edit the file. The probes are read-only, and
+the claim is "nobody runs it by accident", not "nobody can".
+
 ## Channels are simulated, and say so
 
 `backend/channels/index.js` is the only place that knows how a message leaves. Today it is

@@ -187,11 +187,21 @@ try {
 }
 try {
   const { moduleReport, runModule } = await import('./system.js');
-  app.get('/api/system/modules', async (_req, res, next) => {
+  const { requireConsent, status, grant, revoke } = await import('./consent.js');
+
+  // What the check is allowed to touch, and whether it currently is.
+  app.get('/api/system/consent', (req, res) => res.json(status(req.session.user)));
+  app.post('/api/system/consent', (req, res) => {
+    res.status(201).json({ consent: grant(req.session.user, { note: req.body?.note }) });
+  });
+  app.delete('/api/system/consent', (req, res) => res.json(revoke(req.session.user)));
+
+  // Nothing below runs a probe without an approval that has not expired.
+  app.get('/api/system/modules', requireConsent, async (_req, res, next) => {
     try { res.json(await moduleReport()); } catch (e) { next(e); }
   });
   // Run one module's probes and return the terminal view of that run.
-  app.get('/api/system/modules/:id', async (req, res, next) => {
+  app.get('/api/system/modules/:id', requireConsent, async (req, res, next) => {
     try {
       const out = await runModule(req.params.id);
       if (!out) {

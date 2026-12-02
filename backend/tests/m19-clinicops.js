@@ -294,6 +294,17 @@ async function run() {
     { status: refused.status, code: refused.data?.code },
     refused.status === 403);
 
+  // ── the check will not look without permission ──────────────────────────
+  const noConsent = await nurseCall('GET', '/api/system/modules');
+  const granted = await nurseCall('POST', '/api/system/consent', { note: 'harness run' });
+  const consentState = await nurseCall('GET', '/api/system/consent');
+  record('S16b', 'The module check refuses to look until permission is granted',
+    '403 CONSENT_REQUIRED before, 201 on grant, allowed afterwards',
+    { before: noConsent.status, code: noConsent.data?.code, grant: granted.status,
+      allowed: consentState.data?.allowed },
+    noConsent.status === 403 && noConsent.data?.code === 'CONSENT_REQUIRED'
+    && granted.status === 201 && consentState.data?.allowed === true);
+
   const report = await nurseCall('GET', '/api/system/modules');
   const mods = report.data?.modules ?? [];
   const declared = (report.data?.totals?.declared ?? 0);

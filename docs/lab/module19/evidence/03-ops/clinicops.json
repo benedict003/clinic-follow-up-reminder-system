@@ -1,0 +1,396 @@
+{
+  "label": "03-ops",
+  "ranAt": "2026-12-02T07:45:31.285Z",
+  "cases": [
+    {
+      "id": "S1",
+      "title": "A booking is validated and planned",
+      "expected": "201; appointment booked; three pre-visit windows planned",
+      "observed": {
+        "status": 201,
+        "id": 1,
+        "queued": {
+          "created": 3,
+          "skipped": null,
+          "channel": "sms"
+        }
+      },
+      "pass": true
+    },
+    {
+      "id": "S2",
+      "title": "A malformed date is refused at the boundary",
+      "expected": "400 with a shape error",
+      "observed": {
+        "status": 400,
+        "error": "startsAt must be YYYY-MM-DD HH:MM."
+      },
+      "pass": true
+    },
+    {
+      "id": "S3",
+      "title": "A different event plans different windows",
+      "expected": "post-visit: care on day 0 and a check-in on day +3 — two messages",
+      "observed": {
+        "queued": {
+          "created": 2,
+          "skipped": null,
+          "channel": "sms"
+        }
+      },
+      "pass": true
+    },
+    {
+      "id": "S4",
+      "title": "An opted-out patient is planned nothing",
+      "expected": "skipped: opted_out, and no message rows",
+      "observed": {
+        "queued": {
+          "created": 0,
+          "skipped": "opted_out"
+        }
+      },
+      "pass": true
+    },
+    {
+      "id": "S5",
+      "title": "Planning twice creates nothing the second time",
+      "expected": "0 created; the dedup key holds",
+      "observed": {
+        "created": 0
+      },
+      "pass": true
+    },
+    {
+      "id": "S6",
+      "title": "Approved copy is rendered from the booking, not hardcoded",
+      "expected": "the patient name, provider and date appear; no {{placeholder}} survives",
+      "observed": {
+        "body": "Hello Fictional Ops Patient One, this is Salette University Clinic. You have an appointment with Dr. Cruz on Sat 12 Dec "
+      },
+      "pass": true
+    },
+    {
+      "id": "S7",
+      "title": "A due message is sent and carries a provider id",
+      "expected": "one sent; the row records provider_message_id and sent_at",
+      "observed": {
+        "tick": {
+          "sent": 2,
+          "receipts": {
+            "delivered": 0,
+            "bounced": 0,
+            "checked": 0
+          },
+          "considered": 0,
+          "tasks": 0
+        }
+      },
+      "pass": true
+    },
+    {
+      "id": "S8",
+      "title": "The provider receipt advances the message",
+      "expected": "delivered or bounced, never left at sent",
+      "observed": {
+        "receipts": {
+          "delivered": 2,
+          "bounced": 0,
+          "checked": 2
+        }
+      },
+      "pass": true
+    },
+    {
+      "id": "S9",
+      "title": "Delivery is visible to staff",
+      "expected": "the delivered message appears in the outbox view",
+      "observed": {
+        "count": 2
+      },
+      "pass": true
+    },
+    {
+      "id": "S10",
+      "title": "A reply of \"C\" confirms the appointment and drops the remaining nudges",
+      "expected": "confirmed; the other planned windows cancelled",
+      "observed": {
+        "action": "confirm",
+        "applied": "confirmed",
+        "status": "confirmed"
+      },
+      "pass": true
+    },
+    {
+      "id": "S11",
+      "title": "A reply of \"X\" cancels the appointment and offers the slot to the waitlist",
+      "expected": "cancelled; a waitlist offer for the same provider",
+      "observed": {
+        "applied": "cancelled",
+        "slotOffer": {
+          "offered": "P3",
+          "appointmentId": 2,
+          "startsAt": "2026-12-02 15:40:00"
+        }
+      },
+      "pass": true
+    },
+    {
+      "id": "S12",
+      "title": "A symptom reply becomes a clinical handoff with the patient's own words",
+      "expected": "action symptom; a nurse task quoting the reply and naming the appointment",
+      "observed": {
+        "action": "symptom",
+        "applied": "clinical_handoff",
+        "task": "Symptom reported by P1"
+      },
+      "pass": true
+    },
+    {
+      "id": "S13",
+      "title": "An unrecognised reply is still recorded, not discarded",
+      "expected": "action unknown for a message that is neither an answer nor a question; a front-desk task rather than silence",
+      "observed": {
+        "action": "unknown",
+        "applied": "unknown_reply"
+      },
+      "pass": true
+    },
+    {
+      "id": "S14",
+      "title": "An unconfirmed appointment inside the threshold raises a front-desk task",
+      "expected": "one unconfirmed task naming the patient and the provider",
+      "observed": {
+        "escalated": 1,
+        "task": "Unconfirmed: Fictional Ops Patient Two with Dr. Lim"
+      },
+      "pass": true
+    },
+    {
+      "id": "S15",
+      "title": "A task is closed by a person, with a note",
+      "expected": "done; it leaves the open list",
+      "observed": {
+        "status": "done",
+        "stillOpen": false
+      },
+      "pass": true
+    },
+    {
+      "id": "S16",
+      "title": "A student cannot book, or see the console",
+      "expected": "403 FORBIDDEN_ROLE on the console; the portal still works",
+      "observed": {
+        "status": 403,
+        "code": "FORBIDDEN_ROLE"
+      },
+      "pass": true
+    },
+    {
+      "id": "S16b",
+      "title": "The module check refuses to look until permission is granted",
+      "expected": "403 CONSENT_REQUIRED before, 201 on grant, allowed afterwards",
+      "observed": {
+        "before": 403,
+        "code": "CONSENT_REQUIRED",
+        "grant": 201,
+        "allowed": true
+      },
+      "pass": true
+    },
+    {
+      "id": "S17",
+      "title": "Every module answers for itself, live",
+      "expected": "thirteen checks across Modules 13-19 all pass, with one declared limitation",
+      "observed": {
+        "totals": {
+          "modules": 7,
+          "checks": 31,
+          "passed": 30,
+          "declared": 1,
+          "probed": 30
+        },
+        "ids": [
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19
+        ]
+      },
+      "pass": true
+    },
+    {
+      "id": "S18",
+      "title": "The console opens on counters that match the day",
+      "expected": "appointments today, queued messages, open tasks, unhandled replies",
+      "observed": {
+        "overview": {
+          "today": 2,
+          "unconfirmed": 2,
+          "confirmed": 1,
+          "cancelledToday": 1,
+          "queued": 0,
+          "sent": 3,
+          "deliveredToday": 2,
+          "bounced": 0,
+          "openTasks": 3,
+          "clinicalTasks": 1,
+          "unhandledReplies": 2
+        }
+      },
+      "pass": true
+    },
+    {
+      "id": "S19",
+      "title": "A nurse and a doctor can register a patient, and the channel is kept",
+      "expected": "201 for both roles with the chosen channel stored; 400 for a bad email; 409 for a duplicate id",
+      "observed": {
+        "nurse": 201,
+        "doctor": 201,
+        "channel": "whatsapp",
+        "badEmail": 400,
+        "duplicate": 409
+      },
+      "pass": true
+    },
+    {
+      "id": "S20",
+      "title": "Every module check names the probe it ran",
+      "expected": "every non-declared check carries a probe; several are live HTTP requests, not config reads",
+      "observed": {
+        "checks": 31,
+        "probed": 30,
+        "httpProbes": 10,
+        "allNamed": true,
+        "totals": {
+          "modules": 7,
+          "checks": 31,
+          "passed": 30,
+          "declared": 1,
+          "probed": 30
+        },
+        "ms": 69
+      },
+      "pass": true
+    },
+    {
+      "id": "S21",
+      "title": "A single module runs on its own and returns a terminal transcript",
+      "expected": "200 with one command line per probe, timed checks, and a summary line",
+      "observed": {
+        "status": 200,
+        "module": 19,
+        "lines": 22,
+        "cmdLines": 5,
+        "kinds": [
+          "title",
+          "command",
+          "ok",
+          "detail",
+          "time",
+          "summary"
+        ]
+      },
+      "pass": true
+    }
+  ],
+  "notes": [],
+  "summary": {
+    "passed": 22,
+    "total": 22
+  },
+  "finishedAt": "2026-12-02T07:45:34.386Z",
+  "apiLog": [
+    "DEV_CORS enabled — cross-origin access allowed for development only",
+    "{\"ts\":\"2026-12-02T07:45:31.977Z\",\"src\":\"secure\",\"event\":\"secure.routes.mounted\",\"routes\":[\"keyinfo\",\"preview\",\"send\",\"messages\"],\"gated\":[\"send\",\"messages\"]}",
+    "{\"ts\":\"2026-12-02T07:45:31.979Z\",\"src\":\"clinical\",\"event\":\"clinical.routes.mounted\",\"routes\":[\"follow-ups\",\"follow-ups/:id\",\"contact\",\"reschedule\",\"close\",\"note\",\"worklist\",\"patients\",\"meta\"],\"doctorOnly\":[\"close\"]}",
+    "listening on 127.0.0.1:3419",
+    "{\"ts\":\"2026-12-02T07:45:32.010Z\",\"src\":\"server\",\"event\":\"secure.mount_state\",\"mounted\":true,\"error\":null}",
+    "{\"ts\":\"2026-12-02T07:45:32.010Z\",\"src\":\"server\",\"event\":\"clinical.mount_state\",\"mounted\":true,\"error\":null}",
+    "{\"ts\":\"2026-12-02T07:45:32.010Z\",\"src\":\"server\",\"event\":\"portal.mount_state\",\"mounted\":true,\"error\":null}",
+    "{\"ts\":\"2026-12-02T07:45:32.010Z\",\"src\":\"server\",\"event\":\"ops.mount_state\",\"webhook\":true,\"console\":true,\"system\":true}",
+    "{\"ts\":\"2026-12-02T07:45:32.028Z\",\"src\":\"worker\",\"event\":\"worker.started\",\"pollMs\":60000,\"maxAttempts\":4,\"timeoutMs\":3000,\"endpoint\":\"http://127.0.0.1:4699/notify\",\"autoQueue\":false,\"autoQueueBatch\":25}",
+    "{\"ts\":\"2026-12-02T07:45:32.042Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"fa02a96c-ae6d-4875-acff-f3cf3ae1dbca\",\"method\":\"GET\",\"path\":\"/api/health\",\"status\":200,\"durationMs\":4,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:32.105Z\",\"src\":\"http\",\"event\":\"auth.login.succeeded\",\"requestId\":\"a59ddff0-6b90-40fc-8e52-69e5cc6609e5\",\"userId\":1,\"role\":\"nurse\"}",
+    "{\"ts\":\"2026-12-02T07:45:32.107Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"a59ddff0-6b90-40fc-8e52-69e5cc6609e5\",\"method\":\"POST\",\"path\":\"/api/login\",\"status\":200,\"durationMs\":55,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:32.156Z\",\"src\":\"http\",\"event\":\"auth.login.succeeded\",\"requestId\":\"552b3c93-b7cc-4201-83e2-6fd1053f754c\",\"userId\":2,\"role\":\"doctor\"}",
+    "{\"ts\":\"2026-12-02T07:45:32.157Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"552b3c93-b7cc-4201-83e2-6fd1053f754c\",\"method\":\"POST\",\"path\":\"/api/login\",\"status\":200,\"durationMs\":47,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:32.205Z\",\"src\":\"http\",\"event\":\"auth.login.succeeded\",\"requestId\":\"6aea940c-1a1a-45a7-a8ec-cd7255bf6a64\",\"userId\":3,\"role\":\"student\"}",
+    "{\"ts\":\"2026-12-02T07:45:32.206Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"6aea940c-1a1a-45a7-a8ec-cd7255bf6a64\",\"method\":\"POST\",\"path\":\"/api/login\",\"status\":200,\"durationMs\":49,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:32.222Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"4bbd4ee9-5085-4305-819c-f68978a62a17\",\"method\":\"POST\",\"path\":\"/api/ops/appointments\",\"status\":201,\"durationMs\":15,\"actor\":\"nurse1\",\"role\":\"nurse\"}",
+    "{\"ts\":\"2026-12-02T07:45:32.225Z\",\"src\":\"http\",\"event\":\"http.client_error\",\"requestId\":\"458b10b3-f7e5-4c83-8f52-c978afec1d0c\",\"status\":400,\"code\":\"VALIDATION\",\"method\":\"POST\",\"path\":\"/api/ops/appointments\"}",
+    "{\"ts\":\"2026-12-02T07:45:32.225Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"458b10b3-f7e5-4c83-8f52-c978afec1d0c\",\"method\":\"POST\",\"path\":\"/api/ops/appointments\",\"status\":400,\"durationMs\":2,\"actor\":\"nurse1\",\"role\":\"nurse\"}",
+    "{\"ts\":\"2026-12-02T07:45:32.231Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"43c2c3a0-75ac-40b3-a2c6-4a62a5f43496\",\"method\":\"POST\",\"path\":\"/api/ops/appointments\",\"status\":201,\"durationMs\":5,\"actor\":\"nurse1\",\"role\":\"nurse\"}",
+    "{\"ts\":\"2026-12-02T07:45:32.235Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"495b367a-3fd1-4b28-aae1-ca998c19103d\",\"method\":\"POST\",\"path\":\"/api/ops/appointments\",\"status\":201,\"durationMs\":3,\"actor\":\"nurse1\",\"role\":\"nurse\"}",
+    "{\"ts\":\"2026-12-02T07:45:32.241Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"ec764705-7a53-4346-a6eb-7b423ed2c6f5\",\"method\":\"POST\",\"path\":\"/api/ops/appointments/1/plan\",\"status\":200,\"durationMs\":5,\"actor\":\"nurse1\",\"role\":\"nurse\"}",
+    "{\"ts\":\"2026-12-02T07:45:32.253Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"f6aaa363-7b52-4ef7-9ca3-84420946c70b\",\"method\":\"POST\",\"path\":\"/api/ops/_tick\",\"status\":200,\"durationMs\":7,\"actor\":\"nurse1\",\"role\":\"nurse\"}",
+    "{\"ts\":\"2026-12-02T07:45:34.068Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"f14e271d-54f5-4f67-af63-44da8fb55e9b\",\"method\":\"POST\",\"path\":\"/api/ops/_tick\",\"status\":200,\"durationMs\":8,\"actor\":\"nurse1\",\"role\":\"nurse\"}",
+    "{\"ts\":\"2026-12-02T07:45:34.071Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"3efcc621-e818-468c-8164-278a8aead2c5\",\"method\":\"GET\",\"path\":\"/api/ops/messages\",\"status\":200,\"durationMs\":3,\"actor\":\"nurse1\",\"role\":\"nurse\"}",
+    "{\"ts\":\"2026-12-02T07:45:34.082Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"149bb371-22e5-48db-8571-e2244efb8392\",\"method\":\"POST\",\"path\":\"/api/ops/inbound\",\"status\":201,\"durationMs\":10,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.084Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"8b59d77b-a4a1-41c7-9736-c595d88ff087\",\"method\":\"GET\",\"path\":\"/api/ops/appointments/1\",\"status\":200,\"durationMs\":1,\"actor\":\"nurse1\",\"role\":\"nurse\"}",
+    "{\"ts\":\"2026-12-02T07:45:34.097Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"35952118-efa5-4655-949a-82742cbc8ed3\",\"method\":\"POST\",\"path\":\"/api/ops/inbound\",\"status\":201,\"durationMs\":13,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.102Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"6aedf6f4-1f56-4143-a9a0-71b8d5736066\",\"method\":\"POST\",\"path\":\"/api/ops/inbound\",\"status\":201,\"durationMs\":4,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.105Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"e8f4d919-ad35-43bb-966e-83c489f28420\",\"method\":\"GET\",\"path\":\"/api/ops/tasks\",\"status\":200,\"durationMs\":2,\"actor\":\"nurse1\",\"role\":\"nurse\"}",
+    "{\"ts\":\"2026-12-02T07:45:34.111Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"d4e7bebc-7ec3-4c3d-ae85-9808f94c7aa7\",\"method\":\"POST\",\"path\":\"/api/ops/inbound\",\"status\":201,\"durationMs\":6,\"actor\":\"nurse1\",\"role\":\"nurse\"}",
+    "{\"ts\":\"2026-12-02T07:45:34.118Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"7168ed24-500c-4840-9965-b8c658ffb97e\",\"method\":\"POST\",\"path\":\"/api/ops/appointments\",\"status\":201,\"durationMs\":6,\"actor\":\"nurse1\",\"role\":\"nurse\"}",
+    "{\"ts\":\"2026-12-02T07:45:34.125Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"bb82499b-eca1-42bb-a553-0ba59ad09d18\",\"method\":\"POST\",\"path\":\"/api/ops/_tick\",\"status\":200,\"durationMs\":7,\"actor\":\"nurse1\",\"role\":\"nurse\"}",
+    "{\"ts\":\"2026-12-02T07:45:34.127Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"4880a54f-273f-4026-954f-d41dbdb28140\",\"method\":\"GET\",\"path\":\"/api/ops/tasks\",\"status\":200,\"durationMs\":1,\"actor\":\"nurse1\",\"role\":\"nurse\"}",
+    "{\"ts\":\"2026-12-02T07:45:34.132Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"289e1bb3-022a-4612-86ad-ecc509a16cfb\",\"method\":\"POST\",\"path\":\"/api/ops/tasks/4/resolve\",\"status\":200,\"durationMs\":4,\"actor\":\"nurse1\",\"role\":\"nurse\"}",
+    "{\"ts\":\"2026-12-02T07:45:34.133Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"6e3730b1-9a3c-4f29-adac-d5eb6d8f5f09\",\"method\":\"GET\",\"path\":\"/api/ops/tasks\",\"status\":200,\"durationMs\":1,\"actor\":\"nurse1\",\"role\":\"nurse\"}",
+    "{\"ts\":\"2026-12-02T07:45:34.135Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"3db80c64-33ec-40c8-a5d0-23666ef9351f\",\"method\":\"POST\",\"path\":\"/api/ops/appointments\",\"status\":403,\"durationMs\":1,\"actor\":\"student1\",\"role\":\"student\"}",
+    "{\"ts\":\"2026-12-02T07:45:34.136Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"0b820f7f-51b9-48a1-a2b2-0fd024929b5d\",\"method\":\"GET\",\"path\":\"/api/system/modules\",\"status\":403,\"durationMs\":1,\"actor\":\"nurse1\",\"role\":\"nurse\"}",
+    "{\"ts\":\"2026-12-02T07:45:34.140Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"8c51dbf4-b922-4c93-a2d1-a4578e3ea576\",\"method\":\"POST\",\"path\":\"/api/system/consent\",\"status\":201,\"durationMs\":2,\"actor\":\"nurse1\",\"role\":\"nurse\"}",
+    "{\"ts\":\"2026-12-02T07:45:34.145Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"074b4ff2-f67c-4d37-b3be-4a227e666768\",\"method\":\"GET\",\"path\":\"/api/system/consent\",\"status\":200,\"durationMs\":3,\"actor\":\"nurse1\",\"role\":\"nurse\"}",
+    "{\"ts\":\"2026-12-02T07:45:34.155Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"756ddccd-60e8-4cfa-88a3-b090f1c58f4d\",\"method\":\"GET\",\"path\":\"/api/health\",\"status\":200,\"durationMs\":0,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.157Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"94a248cb-04fa-42f2-8ee5-b165e047cabe\",\"method\":\"GET\",\"path\":\"/api/definitely-not-a-route\",\"status\":401,\"durationMs\":0,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.157Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"ea34fd94-efe6-42d9-84bf-c3d20d7e270e\",\"method\":\"GET\",\"path\":\"/api/reminder-jobs\",\"status\":401,\"durationMs\":0,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.158Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"c7e4ca2e-1c5b-4632-9e3d-ba64690d98bb\",\"method\":\"GET\",\"path\":\"/api/clinical/worklist\",\"status\":401,\"durationMs\":0,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.158Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"695e3729-457a-4464-a0d3-dd7787c531f1\",\"method\":\"GET\",\"path\":\"/api/secure/keyinfo\",\"status\":401,\"durationMs\":0,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.158Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"eae9d1be-caa0-4a2a-b39c-35c906a53d73\",\"method\":\"GET\",\"path\":\"/api/portal/follow-ups\",\"status\":401,\"durationMs\":0,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.158Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"79a395a5-7513-47e1-b23f-3f40ad78e825\",\"method\":\"GET\",\"path\":\"/api/ops/overview\",\"status\":401,\"durationMs\":0,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.160Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"639bda99-6484-4c65-8dc2-c77af5905719\",\"method\":\"POST\",\"path\":\"/api/ops/appointments\",\"status\":401,\"durationMs\":0,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.160Z\",\"src\":\"http\",\"event\":\"http.client_error\",\"requestId\":\"b70f87dd-a2a8-4307-ab85-0d755d31eda2\",\"status\":400,\"code\":\"VALIDATION\",\"method\":\"POST\",\"path\":\"/api/ops/inbound\"}",
+    "{\"ts\":\"2026-12-02T07:45:34.160Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"b70f87dd-a2a8-4307-ab85-0d755d31eda2\",\"method\":\"POST\",\"path\":\"/api/ops/inbound\",\"status\":400,\"durationMs\":2,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.162Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"af6d0047-c22e-4093-9683-559291eb5550\",\"method\":\"GET\",\"path\":\"/api/ready\",\"status\":200,\"durationMs\":7,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.206Z\",\"src\":\"http\",\"event\":\"auth.login.failed\",\"requestId\":\"3cb6bbc3-470f-4382-bfaa-0c129f59b515\",\"username\":\"__probe__\",\"reason\":\"no_such_user\"}",
+    "{\"ts\":\"2026-12-02T07:45:34.206Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"3cb6bbc3-470f-4382-bfaa-0c129f59b515\",\"method\":\"POST\",\"path\":\"/api/login\",\"status\":401,\"durationMs\":47,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.246Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"fce3ceb2-51f0-4253-a9a2-ad6b5e1a97bb\",\"method\":\"GET\",\"path\":\"/api/system/modules\",\"status\":200,\"durationMs\":99,\"actor\":\"nurse1\",\"role\":\"nurse\"}",
+    "{\"ts\":\"2026-12-02T07:45:34.251Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"b3518be7-7fd4-4142-a7da-7c62e7a52be3\",\"method\":\"GET\",\"path\":\"/api/ops/overview\",\"status\":200,\"durationMs\":4,\"actor\":\"nurse1\",\"role\":\"nurse\"}",
+    "{\"ts\":\"2026-12-02T07:45:34.256Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"3f5b7cd8-6496-48e1-bf48-fad3ace8e0f7\",\"method\":\"POST\",\"path\":\"/api/clinical/patients\",\"status\":201,\"durationMs\":5,\"actor\":\"nurse1\",\"role\":\"nurse\"}",
+    "{\"ts\":\"2026-12-02T07:45:34.259Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"2183a81f-596f-48c7-b157-1aaf14d79dd9\",\"method\":\"POST\",\"path\":\"/api/clinical/patients\",\"status\":201,\"durationMs\":2,\"actor\":\"doctor1\",\"role\":\"doctor\"}",
+    "{\"ts\":\"2026-12-02T07:45:34.260Z\",\"src\":\"http\",\"event\":\"http.client_error\",\"requestId\":\"26f3f014-490d-4c31-a589-db2500c7c9e9\",\"status\":400,\"code\":\"BAD_REQUEST\",\"method\":\"POST\",\"path\":\"/api/clinical/patients\"}",
+    "{\"ts\":\"2026-12-02T07:45:34.260Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"26f3f014-490d-4c31-a589-db2500c7c9e9\",\"method\":\"POST\",\"path\":\"/api/clinical/patients\",\"status\":400,\"durationMs\":1,\"actor\":\"nurse1\",\"role\":\"nurse\"}",
+    "{\"ts\":\"2026-12-02T07:45:34.261Z\",\"src\":\"http\",\"event\":\"http.client_error\",\"requestId\":\"6a038535-8212-4f06-aa6a-81258eb2bf8f\",\"status\":409,\"code\":\"CONFLICT\",\"method\":\"POST\",\"path\":\"/api/clinical/patients\"}",
+    "{\"ts\":\"2026-12-02T07:45:34.261Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"6a038535-8212-4f06-aa6a-81258eb2bf8f\",\"method\":\"POST\",\"path\":\"/api/clinical/patients\",\"status\":409,\"durationMs\":1,\"actor\":\"nurse1\",\"role\":\"nurse\"}",
+    "{\"ts\":\"2026-12-02T07:45:34.264Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"ef248f63-a730-4530-a4e8-05b218ea3cf5\",\"method\":\"GET\",\"path\":\"/api/health\",\"status\":200,\"durationMs\":0,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.264Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"7be34246-2a0a-426c-a447-586848b41a0c\",\"method\":\"GET\",\"path\":\"/api/definitely-not-a-route\",\"status\":401,\"durationMs\":0,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.265Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"32bcb337-368a-46ff-b9d8-902841d804f1\",\"method\":\"GET\",\"path\":\"/api/reminder-jobs\",\"status\":401,\"durationMs\":0,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.265Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"a9468d2e-aa05-49aa-b461-d74bc7a9fd1d\",\"method\":\"GET\",\"path\":\"/api/clinical/worklist\",\"status\":401,\"durationMs\":0,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.265Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"3c0386d8-01e6-4c03-a3c9-eafc24c431ca\",\"method\":\"GET\",\"path\":\"/api/secure/keyinfo\",\"status\":401,\"durationMs\":0,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.265Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"3fe7d850-9224-4c0c-a0f5-6a68a5776aa6\",\"method\":\"GET\",\"path\":\"/api/portal/follow-ups\",\"status\":401,\"durationMs\":0,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.265Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"8c067479-591c-44ab-9cad-1967efd6ce81\",\"method\":\"GET\",\"path\":\"/api/ops/overview\",\"status\":401,\"durationMs\":0,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.266Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"4a0d93c4-95ee-4e47-9e18-d0c582cede10\",\"method\":\"POST\",\"path\":\"/api/ops/appointments\",\"status\":401,\"durationMs\":0,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.267Z\",\"src\":\"http\",\"event\":\"http.client_error\",\"requestId\":\"8284f73c-0904-4476-9f29-ffd687d69cca\",\"status\":400,\"code\":\"VALIDATION\",\"method\":\"POST\",\"path\":\"/api/ops/inbound\"}",
+    "{\"ts\":\"2026-12-02T07:45:34.267Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"8284f73c-0904-4476-9f29-ffd687d69cca\",\"method\":\"POST\",\"path\":\"/api/ops/inbound\",\"status\":400,\"durationMs\":1,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.267Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"f8e5a862-01c6-4925-b3a1-e6fd63b16211\",\"method\":\"GET\",\"path\":\"/api/ready\",\"status\":200,\"durationMs\":3,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.310Z\",\"src\":\"http\",\"event\":\"auth.login.failed\",\"requestId\":\"c0226385-7168-462f-b29e-75eecb61a1fe\",\"username\":\"__probe__\",\"reason\":\"no_such_user\"}",
+    "{\"ts\":\"2026-12-02T07:45:34.310Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"c0226385-7168-462f-b29e-75eecb61a1fe\",\"method\":\"POST\",\"path\":\"/api/login\",\"status\":401,\"durationMs\":45,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.331Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"b6820501-624e-4db3-a829-eaad3c409de8\",\"method\":\"GET\",\"path\":\"/api/system/modules\",\"status\":200,\"durationMs\":69,\"actor\":\"nurse1\",\"role\":\"nurse\"}",
+    "{\"ts\":\"2026-12-02T07:45:34.334Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"d4745c85-f1f1-473c-b072-5ddda5305ff2\",\"method\":\"GET\",\"path\":\"/api/health\",\"status\":200,\"durationMs\":0,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.334Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"04c9a4cd-c967-45fa-ae16-4d4da25ac26c\",\"method\":\"GET\",\"path\":\"/api/definitely-not-a-route\",\"status\":401,\"durationMs\":0,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.335Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"a06bdc6e-50a4-404a-975c-f56e91628389\",\"method\":\"GET\",\"path\":\"/api/reminder-jobs\",\"status\":401,\"durationMs\":0,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.335Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"2a754be2-e2c7-4167-b437-e1a03784d5e2\",\"method\":\"GET\",\"path\":\"/api/clinical/worklist\",\"status\":401,\"durationMs\":0,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.335Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"e8c54bd8-60e4-4aeb-97f3-6f7d36306d33\",\"method\":\"GET\",\"path\":\"/api/secure/keyinfo\",\"status\":401,\"durationMs\":0,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.335Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"1821823c-2b17-4c51-8cdd-09f3f8adf634\",\"method\":\"GET\",\"path\":\"/api/portal/follow-ups\",\"status\":401,\"durationMs\":0,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.335Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"5ff35167-f87c-4554-9002-dbf7da68be4d\",\"method\":\"GET\",\"path\":\"/api/ops/overview\",\"status\":401,\"durationMs\":0,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.336Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"685fa630-75bf-40b0-bad0-62f1f413eee0\",\"method\":\"POST\",\"path\":\"/api/ops/appointments\",\"status\":401,\"durationMs\":0,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.336Z\",\"src\":\"http\",\"event\":\"http.client_error\",\"requestId\":\"20a228a4-68cf-40a9-a68d-0b8ba7712e88\",\"status\":400,\"code\":\"VALIDATION\",\"method\":\"POST\",\"path\":\"/api/ops/inbound\"}",
+    "{\"ts\":\"2026-12-02T07:45:34.337Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"20a228a4-68cf-40a9-a68d-0b8ba7712e88\",\"method\":\"POST\",\"path\":\"/api/ops/inbound\",\"status\":400,\"durationMs\":1,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.337Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"0985e98e-60ba-445b-b9c7-4f63dcf21b0a\",\"method\":\"GET\",\"path\":\"/api/ready\",\"status\":200,\"durationMs\":3,\"actor\":null,\"role\":null}",
+    "{\"ts\":\"2026-12-02T07:45:34.379Z\",\"src\":\"http\",\"event\":\"auth.login.failed\",\"requestId\":\"d86be554-9563-4c18-a7a4-c499b09f8c75\",\"username\":\"__probe__\",\"reason\":\"no_such_user\"}",
+    "{\"ts\":\"2026-12-02T07:45:34.380Z\",\"src\":\"http\",\"event\":\"request.complete\",\"requestId\":\"d86be554-9563-4c18-a7a4-c499b09f8c75\",\"method\":\"POST\",\"path\":\"/api/login\",\"status\":401,\"durationMs\":44,\"actor\":null,\"role\":null}"
+  ]
+}

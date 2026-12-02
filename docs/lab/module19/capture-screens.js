@@ -205,9 +205,14 @@ async function main() {
     expectText: 'CLINIC WORK',
   });
   await tap('/Modules & system check/', { wait: 3500 });
+  await shot('19-05-permission.png', {
+    scenario: 'consent', caption: 'the check asks before it looks: what it reads, what it never reads, and for how long',
+    expectText: 'Allow the system check',
+  });
+  await tap('/Allow for/', { wait: 3500 });
   await tap('/^Run$/', { wait: 4000, optional: true });
   await shot('19-05-system-check.png', {
-    scenario: 'Modules 13-19', caption: 'live verification of every module against the running server',
+    scenario: 'Modules 13-19', caption: 'the approved run: probes executing against the running server, typed as they finish',
     expectText: 'controls passing',
   });
 

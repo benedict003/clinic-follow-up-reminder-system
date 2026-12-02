@@ -86,6 +86,18 @@ class OpsApi {
     return SystemReport.fromJson(d);
   }
 
+  // ── the permission the check runs under ─────────────────────────────────
+  Future<CheckConsent> consentStatus() async {
+    final Map<String, dynamic> d = await _api.request('GET', '/api/system/consent');
+    return CheckConsent.fromJson(d);
+  }
+
+  Future<void> grantConsent({String? note}) async {
+    await _api.request('POST', '/api/system/consent', body: <String, dynamic>{'note': note});
+  }
+
+  Future<void> revokeConsent() => _api.request('DELETE', '/api/system/consent');
+
   /// Runs one module's probes on the server and returns the terminal view.
   Future<ModuleRun> runModule(int id) async {
     final Map<String, dynamic> d = await _api.request('GET', '/api/system/modules/$id');

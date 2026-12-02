@@ -31,3 +31,6 @@ backend/n.json
 backend/q.json
 backend/r.json
 backend/.mode.json
+
+# desktop approval written by docs/tools/approve-system-check.ps1
+backend/.system-consent.json

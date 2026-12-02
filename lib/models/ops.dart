@@ -229,3 +229,46 @@ class ModuleRun {
     );
   }
 }
+
+/// The permission the system check runs under. The server enforces it, so this
+/// is a view of a real gate, not a preference.
+class CheckConsent {
+  const CheckConsent({
+    required this.allowed,
+    required this.scopes,
+    required this.ttlMs,
+    this.by,
+    this.source,
+    this.expiresAt,
+    this.host,
+    this.user,
+    this.desktopFile,
+  });
+
+  final bool allowed;
+  /// scope key → the sentence the dialog shows for it.
+  final Map<String, String> scopes;
+  final int ttlMs;
+  final String? by;
+  final String? source;
+  final String? expiresAt;
+  final String? host;
+  final String? user;
+  final String? desktopFile;
+
+  factory CheckConsent.fromJson(Map<String, dynamic> j) {
+    final Map<String, dynamic> c = ((j['consent'] as Map?) ?? const {}).cast<String, dynamic>();
+    return CheckConsent(
+      allowed: j['allowed'] == true,
+      scopes: ((j['scopes'] as Map?) ?? const {})
+          .map((k, v) => MapEntry('$k', '$v')),
+      ttlMs: (j['ttlMs'] as num?)?.toInt() ?? 0,
+      by: c['by']?.toString(),
+      source: c['source']?.toString(),
+      expiresAt: c['expiresAt']?.toString(),
+      host: j['host']?.toString(),
+      user: j['user']?.toString(),
+      desktopFile: j['desktopFile']?.toString(),
+    );
+  }
+}
