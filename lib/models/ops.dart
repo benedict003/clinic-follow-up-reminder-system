@@ -138,6 +138,8 @@ class ModuleCheck {
     required this.detail,
     required this.declared,
     required this.probe,
+    required this.command,
+    required this.ms,
   });
   final String name, detail;
   final bool ok, declared;
@@ -145,12 +147,18 @@ class ModuleCheck {
   /// What the server actually ran to reach this verdict.
   final String probe;
 
+  /// The same thing as a command a person could type, plus the time it took.
+  final String command;
+  final int ms;
+
   factory ModuleCheck.fromJson(Map<String, dynamic> j) => ModuleCheck(
     name: '${j['name'] ?? ''}',
     ok: j['ok'] == true,
     detail: '${j['detail'] ?? ''}',
     declared: j['declared'] == true,
     probe: '${j['probe'] ?? ''}',
+    command: '${j['command'] ?? j['probe'] ?? ''}',
+    ms: (j['ms'] as num?)?.toInt() ?? 0,
   );
 }
 
@@ -187,4 +195,37 @@ class SystemReport {
     generatedAt: '${j['generatedAt'] ?? ''}',
     durationMs: (j['durationMs'] as num?)?.toInt() ?? 0,
   );
+}
+
+/// One line of the terminal a module run produces. `kind` decides the colour;
+/// the text is exactly what the server observed, in the order it ran.
+class TerminalLine {
+  const TerminalLine({required this.kind, required this.text});
+  final String kind;
+  final String text;
+
+  factory TerminalLine.fromJson(Map<String, dynamic> j) => TerminalLine(
+    kind: '${j['kind'] ?? 'detail'}',
+    text: '${j['text'] ?? ''}',
+  );
+}
+
+class ModuleRun {
+  const ModuleRun({required this.id, required this.title, required this.lines, required this.durationMs});
+  final int id;
+  final String title;
+  final List<TerminalLine> lines;
+  final int durationMs;
+
+  factory ModuleRun.fromJson(Map<String, dynamic> j) {
+    final Map<String, dynamic> m = ((j['module'] as Map?) ?? const {}).cast<String, dynamic>();
+    return ModuleRun(
+      id: (m['id'] as num?)?.toInt() ?? 0,
+      title: '${m['title'] ?? ''}',
+      lines: ((j['lines'] as List?) ?? const [])
+          .map((e) => TerminalLine.fromJson((e as Map).cast<String, dynamic>()))
+          .toList(growable: false),
+      durationMs: (j['durationMs'] as num?)?.toInt() ?? 0,
+    );
+  }
 }

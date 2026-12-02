@@ -346,6 +346,19 @@ async function run() {
       totals: report2.data?.totals, ms: report2.data?.durationMs },
     report2.status === 200 && probed.length >= 25 && allNamed && httpProbes >= 5);
 
+  // ── one module can be run on its own, and reports its own terminal ──────
+  const single = await nurseCall('GET', '/api/system/modules/19');
+  const lines = single.data?.lines ?? [];
+  const kinds = new Set(lines.map((l) => l.kind));
+  const cmdLines = lines.filter((l) => l.kind === 'command').length;
+  const timed = (single.data?.module?.checks ?? []).every((c) => typeof c.ms === 'number' && c.command);
+  record('S21', 'A single module runs on its own and returns a terminal transcript',
+    '200 with one command line per probe, timed checks, and a summary line',
+    { status: single.status, module: single.data?.module?.id, lines: lines.length, cmdLines,
+      kinds: [...kinds] },
+    single.status === 200 && single.data?.module?.id === 19
+    && cmdLines >= 5 && timed && kinds.has('command') && kinds.has('summary'));
+
   await admin.end();
 }
 

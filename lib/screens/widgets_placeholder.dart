@@ -1,23 +1,19 @@
 // lib/screens/widgets_placeholder.dart
+//
+// More: everything that is not a daily destination. The register, the messages
+// and the tasks are in the bottom bar now; what remains here is the follow-up
+// board, the automation queue, the exchange, the module check and the session.
 import 'package:flutter/material.dart';
 
 import '../api/clinic_api.dart';
 import '../app_routes.dart';
-import 'patients_screen.dart';
+import 'follow_ups_screen.dart';
 import 'reminders_screen.dart';
 import 'system_screen.dart';
 
 class MoreScreen extends StatelessWidget {
-  const MoreScreen({
-    super.key,
-    required this.onSignOut,
-    this.onOpenFollowUps,
-    this.onOpenFollowUp,
-  });
-
+  const MoreScreen({super.key, required this.onSignOut});
   final VoidCallback onSignOut;
-  final void Function(String scope)? onOpenFollowUps;
-  final void Function(int id)? onOpenFollowUp;
 
   @override
   Widget build(BuildContext context) {
@@ -32,6 +28,15 @@ class MoreScreen extends StatelessWidget {
         ),
         const Divider(),
         ListTile(
+          leading: const Icon(Icons.event_note_outlined),
+          title: const Text('Follow-up board'),
+          subtitle: const Text('The care register behind the appointments'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const FollowUpsScreen()),
+          ),
+        ),
+        ListTile(
           leading: const Icon(Icons.notifications_active_outlined),
           title: const Text('Reminder queue'),
           subtitle: const Text('Every automation attempt, retry and alert'),
@@ -40,20 +45,11 @@ class MoreScreen extends StatelessWidget {
             MaterialPageRoute<void>(builder: (_) => const RemindersScreen()),
           ),
         ),
-        ListTile(
-          leading: const Icon(Icons.people_outline),
-          title: const Text('Patient register'),
-          subtitle: const Text('Who is being followed, and how to reach them'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const PatientsScreen()),
-          ),
-        ),
         const Divider(),
         ListTile(
           leading: const Icon(Icons.fact_check_outlined),
           title: const Text('Modules & system check'),
-          subtitle: const Text('Live verification of every module against this server'),
+          subtitle: const Text('Run each module and watch the probes execute'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(builder: (_) => const SystemScreen()),

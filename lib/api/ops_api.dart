@@ -85,4 +85,10 @@ class OpsApi {
     final Map<String, dynamic> d = await _api.request('GET', '/api/system/modules');
     return SystemReport.fromJson(d);
   }
+
+  /// Runs one module's probes on the server and returns the terminal view.
+  Future<ModuleRun> runModule(int id) async {
+    final Map<String, dynamic> d = await _api.request('GET', '/api/system/modules/$id');
+    return ModuleRun.fromJson(d);
+  }
 }

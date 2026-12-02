@@ -201,6 +201,7 @@ async function main() {
   console.log('Module check');
   await tap('/^More$/', { wait: 1500 });
   await tap('/Modules & system check/', { wait: 3500 });
+  await tap('/^Run$/', { wait: 4000, optional: true });
   await shot('19-05-system-check.png', {
     scenario: 'Modules 13-19', caption: 'live verification of every module against the running server',
     expectText: 'controls passing',
@@ -218,7 +219,7 @@ async function main() {
   await setViewport(1280, 800);
   await tap('/Navigate up|Back/i', { wait: 1500, optional: true });
   await tap('/^More$/', { wait: 1500 });
-  await tap('/Patient register/', { wait: 3000 });
+  await tap('/^Patients$/', { wait: 3000 });
   await shot('19-07-patients.png', {
     scenario: 'registration', caption: 'the register: every patient with their channel and reachability, and a Register action',
     expectText: 'Register',

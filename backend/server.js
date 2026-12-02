@@ -186,9 +186,21 @@ try {
   console.error(JSON.stringify({ ts: new Date().toISOString(), src: 'ops', event: 'ops.mount_failed', message: String(e?.message || e).slice(0, 200) }));
 }
 try {
-  const { moduleReport } = await import('./system.js');
+  const { moduleReport, runModule } = await import('./system.js');
   app.get('/api/system/modules', async (_req, res, next) => {
     try { res.json(await moduleReport()); } catch (e) { next(e); }
+  });
+  // Run one module's probes and return the terminal view of that run.
+  app.get('/api/system/modules/:id', async (req, res, next) => {
+    try {
+      const out = await runModule(req.params.id);
+      if (!out) {
+        const e = new Error('No module with that id.');
+        e.status = 404; e.apiCode = 'NOT_FOUND';
+        return next(e);
+      }
+      res.json(out);
+    } catch (e) { next(e); }
   });
   systemMounted = true;
 } catch (e) {

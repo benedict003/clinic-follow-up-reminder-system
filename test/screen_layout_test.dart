@@ -22,7 +22,6 @@ import 'package:clinic_follow_up_reminder_system/screens/messages_screen.dart';
 import 'package:clinic_follow_up_reminder_system/screens/tasks_screen.dart';
 import 'package:clinic_follow_up_reminder_system/screens/system_screen.dart';
 import 'package:clinic_follow_up_reminder_system/screens/register_patient_sheet.dart';
-import 'package:clinic_follow_up_reminder_system/screens/register_patient_sheet.dart';
 import 'package:clinic_follow_up_reminder_system/screens/secure_exchange_screen.dart';
 import 'package:clinic_follow_up_reminder_system/screens/settings_screen.dart';
 import 'package:clinic_follow_up_reminder_system/theme/app_theme.dart';
